@@ -25,17 +25,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.hstre.korrekturspiegel.ui.theme.korrekturFarben
 
+/** Test-Tag der Schaltflaeche zur Druckvorschau. */
+const val TAG_OPEN_PRINT_PREVIEW = "review_open_print_preview"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
     onBack: () -> Unit,
     onFinished: () -> Unit,
+    onOpenPrintPreview: () -> Unit,
     viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +116,7 @@ fun ReviewScreen(
                         confirmed = state.transcriptionConfirmed,
                         onConfirm = viewModel::confirmTranscription,
                         onFinished = onFinished,
+                        onOpenPrintPreview = onOpenPrintPreview,
                     )
                 }
             }
@@ -167,6 +173,7 @@ private fun ConfirmSection(
     confirmed: Boolean,
     onConfirm: () -> Unit,
     onFinished: () -> Unit,
+    onOpenPrintPreview: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
@@ -178,8 +185,8 @@ private fun ConfirmSection(
             Spacer(Modifier.height(6.dp))
             Text(
                 if (confirmed) {
-                    "Die Transkription ist bestätigt. Die Korrekturvorschläge und die " +
-                        "PDF-Ausgabe folgen in späteren Meilensteinen."
+                    "Die Transkription ist bestätigt. Der Ausdruck kann erzeugt werden; " +
+                        "Korrekturvorschläge folgen in Meilenstein 3."
                 } else {
                     "Nach der Prüfung die Transkription bestätigen. Erst danach darf " +
                         "später ein Korrekturvorschlag angefordert werden."
@@ -194,6 +201,14 @@ private fun ConfirmSection(
                     .fillMaxWidth()
                     .height(52.dp),
             ) { Text(if (confirmed) "Bestätigt" else "Transkription bestätigen") }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onOpenPrintPreview,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag(TAG_OPEN_PRINT_PREVIEW),
+            ) { Text("Druckvorschau öffnen") }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = onFinished, modifier = Modifier.fillMaxWidth()) {
                 Text("Zum Startbildschirm")

@@ -14,25 +14,28 @@ Package: `de.hstre.korrekturspiegel`
 ## Stand der Umsetzung
 
 Umgesetzt sind **Meilenstein 0** (Projektgrundlage), **Meilenstein 1**
-(Scan und lokale OCR) und — gegenüber dem ursprünglichen Plan vorgezogen — die
-**Cloud-Vision-Erkennung** als zweite, optionale OCR-Engine.
+(Scan und lokale OCR), die **Cloud-Vision-Erkennung** als zweite, optionale
+OCR-Engine (gegenüber dem Plan vorgezogen) und **Meilenstein 2**
+(positionsgleiche PDF-Ausgabe, Vorschau, Druck).
 
 | Meilenstein | Inhalt | Stand |
 |---|---|---|
 | 0 | Projekt, Compose-Navigation, Startseite, Einstellungen, Debug-APK, README | fertig |
 | 1 | Scan/Import, lokale OCR, Zeilenpositionen, blaue Unsicherheiten, Zeilenbearbeitung, temporäre Sitzung | fertig |
 | 4′ | Cloud-Vision-OCR als zweite Engine, verschlüsselter API-Key, EU-Endpunkt | fertig |
-| 2 | Positionsgleiche PDF-Ausgabe, Druckvorschau, Android-Druckdialog | **nicht begonnen** |
-| 3 | OpenRouter-Korrektur, roter Diff | **nicht begonnen** |
+| 2 | Positionsgleiche PDF-Ausgabe, Druckvorschau, PDF speichern, Druckdialog | fertig |
+| 3 | Korrekturvorschläge, roter Diff | **nicht begonnen** |
 | 5 | Praxistest | **nicht begonnen** |
 
 Meilenstein 4 war ursprünglich als OpenRouter-Vision-OCR geplant. Er wurde
 durch **Google Cloud Vision** ersetzt und vorgezogen — Begründung im Abschnitt
 „Warum Cloud Vision statt eines Sprachmodells".
 
-Was in der App **nicht** vorhanden ist: PDF, Drucken, OpenRouter,
-Korrekturvorschläge, roter Diff, mehrseitige Arbeiten. Es gibt dafür auch keine
-Platzhalter-Schaltflächen, die etwas anderes vortäuschen.
+Was in der App **nicht** vorhanden ist: Korrekturvorschläge, roter Diff,
+mehrseitige Arbeiten. Die untere Zeile jedes Zeilenbandes ist derzeit eine
+gekennzeichnete Kopie der Transkription — das steht so in der App und als
+Fußzeile auf dem Ausdruck, damit der Druck nicht wie eine geprüfte Korrektur
+wirkt.
 
 ---
 
@@ -57,7 +60,12 @@ Platzhalter-Schaltflächen, die etwas anderes vortäuschen.
    Meilenstein 3 die Voraussetzung für einen Korrekturvorschlag.
 6. **Letzte Sitzung fortsetzen** — erscheint nur, wenn wirklich eine temporäre
    Sitzung samt Bild vorliegt.
-7. **Alle temporären Daten löschen** — mit Rückfrage.
+7. **Druckvorschau** — A4 hoch, jede erkannte Zeile als positionsgleiches Band:
+   oben die Transkription, unten die Korrekturzeile. Der Ausdruck lässt sich
+   neben die Originalarbeit legen.
+8. **PDF speichern** (Storage Access Framework) und **Drucken** über den
+   Android-Druckdialog.
+9. **Alle temporären Daten löschen** — mit Rückfrage.
 
 Original und Korrektur sind strikt getrennt: die Transkription überträgt
 buchstabengetreu. Rechtschreibfehler, Groß-/Kleinschreibung, Satzzeichen,
@@ -257,6 +265,49 @@ sein muss.
 
 ---
 
+## Drucklayout
+
+A4 hoch. Jede erkannte handschriftliche Zeile bildet ein festes senkrechtes
+**Band**, das an der ursprünglichen Höhe der Schülerzeile beginnt. Im Band steht
+oben die Transkription, unten die Korrekturzeile. Dadurch verdoppelt sich nicht
+die Seitenhöhe, und der Ausdruck lässt sich neben die Originalarbeit legen.
+
+Positionen (Abschnitt 12 der Spezifikation):
+
+```
+pdfX = linker Textrand + normalizedX × nutzbare Breite
+pdfY = oberer Rand     + normalizedY × nutzbare Höhe
+
+bandTop    = Oberkante der aktuellen Zeile
+bandBottom = Oberkante der nächsten Zeile
+letzte Zeile: bandBottom = Unterkante + medianer Zeilenabstand
+```
+
+Die Grundlinien liegen bei einem bzw. zwei Dritteln der Bandhöhe. Beim Drucken
+kommen Seitenmaße und Ränder vom Android-Druckgerüst; das Layout wird mit diesen
+Werten **neu berechnet**, damit die Bänder auch bei abweichenden Rändern stimmen.
+
+**Schriftgröße** wird je Band automatisch bestimmt: höchstens 9 pt, begrenzt
+durch ein Drittel der Bandhöhe, dann in 0,25-pt-Schritten verkleinert, bis die
+Zeile in die Breite passt — Untergrenze 5 pt. Passt sie auch dann nicht, wird
+**nicht heimlich umbrochen**: der Text bleibt vollständig, und am rechten Rand
+erscheint ein rotes „!“. Die Anzahl solcher Zeilen steht in der Vorschau.
+
+**Farben** wie in der Oberfläche: schwarz = normaler Text, **blau** = unsichere
+Erkennung, **rot** = Korrektur bzw. Warnzeichen, hellgrau = Zeilennummern. Die
+Nummern stehen in einem eigenen Streifen links außerhalb des Textbereichs.
+
+Vorschau, gespeichertes PDF und Ausdruck entstehen aus **demselben** Layout und
+**demselben** Renderer. Die Vorschau ist also nicht bloß ähnlich, sondern zeigt
+dasselbe wie das Papier.
+
+Solange es keine Korrektur-Engine gibt, ist die untere Zeile eine Kopie der
+Transkription. Das steht als Fußzeile auf jeder Seite — ein Ausdruck, der wie
+eine geprüfte Korrektur aussieht, ohne eine zu sein, wäre schlimmer als gar
+keiner.
+
+---
+
 ## Datenschutz: was tatsächlich passiert
 
 Was die App selbst tut:
@@ -314,6 +365,7 @@ app/src/main/java/de/hstre/korrekturspiegel/
     home/       HomeScreen, HomeViewModel
     scan/       ScanScreen, ScanViewModel
     review/     ReviewScreen, ReviewViewModel, LineReviewCard
+    printpreview/ PrintPreviewScreen, PrintPreviewViewModel
     settings/   SettingsScreen, SettingsViewModel
     components/ TranscriptionText (blaue Markierung), LineCropImage
     theme/      Theme.kt (Farbbedeutungen)
@@ -321,6 +373,8 @@ app/src/main/java/de/hstre/korrekturspiegel/
     model/      OcrModels, CorrectionModels, WorkSession
     ocr/        OcrEngine, LineOrdering, UncertaintyDetector,
                 OcrElementSpans, LineEditor
+    pdf/        PrintGeometry, PrintLayout, PrintLayoutCalculator,
+                TextSegmentation
   data/
     scanner/    DocumentScanner (ML Kit Document Scanner)
     ocr/        LocalMlKitOcrEngine, CloudVisionOcrEngine,
@@ -328,13 +382,14 @@ app/src/main/java/de/hstre/korrekturspiegel/
                 SampleStudentText, DemoPageRenderer
     vision/     CloudVisionApi (OkHttp), CloudVisionDtos, CloudVisionMapper
     security/   ApiKeyStore, CryptoEnvelope, SecretKeyProvider
+    pdf/        KorrekturPdfWriter, PdfPageRenderer, KorrekturPrintAdapter
     session/    SessionRepository, PageImageRepository
     settings/   SettingsRepository (DataStore)
   util/         CoordinateMapper, ImageUtils, CacheCleaner
 ```
 
 Noch nicht vorhanden, weil zu späteren Meilensteinen gehörend:
-`domain/correction/`, `domain/pdf/`, `data/openrouter/`.
+`domain/correction/`, `data/openrouter/`.
 
 ### OCR-Schnittstelle
 
@@ -404,7 +459,7 @@ hellgrau = Hilfsangaben.
 
 ### Unit-Tests (`./gradlew test`)
 
-109 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
+148 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
 einzigen Aufruf an Google**.
 
 | Testklasse | Prüft |
@@ -421,6 +476,8 @@ einzigen Aufruf an Google**.
 | `CloudVisionMapperTest` | Zeilenbildung aus `detectedBreak`, Trennstrich am Zeilenende, Wortkonfidenzen → blaue Markierung, fehlende Nullkoordinaten, Fehlerantworten, Leserichtung |
 | `CloudVisionApiTest` | Schlüssel als Header statt in der URL, Anfrageformat, HTTP-Fehler → verständliche Meldung, genau ein Wiederholungsversuch, kein Schlüssel in Fehlertexten |
 | `CryptoEnvelopeTest` | Ver-/Entschlüsselung, zufälliger IV, falscher Schlüssel, erkannte Manipulation, verkürzte Anzeigeform |
+| `PrintLayoutCalculatorTest` | Bandoberkante = Zeilenposition, Bandunterkante = nächste Zeile, letztes Band mit medianem Abstand, keine Überlappung, Seitenhöhe verdoppelt sich nicht, Drittel-Grundlinien, Schriftgrößen-Grenzen, Überlauf-Markierung ohne Umbruch, blaue Spannen, entartete Bänder |
+| `TextSegmentationTest` | Einfärbung verliert und verdoppelt kein Zeichen, überlappende/verschachtelte/ungültige Spannen, Umlaute |
 
 ### Gerätetests (`./gradlew connectedDebugAndroidTest`)
 
@@ -452,8 +509,11 @@ reproduzierbar; Abschnitt 16 der Spezifikation schließt sie in automatisierten
 Tests aus. OpenRouter ist noch überhaupt nicht eingebunden.
 
 Nicht durch Tests abgedeckt und nur auf dem Gerät prüfbar: der Android Keystore
-(`AndroidKeystoreSecretKeyProvider`) und der echte Cloud-Vision-Aufruf samt
-Authentifizierung.
+(`AndroidKeystoreSecretKeyProvider`), der echte Cloud-Vision-Aufruf samt
+Authentifizierung sowie die eigentliche PDF-Erzeugung und das Zeichnen
+(`PdfDocument`, `Canvas`, `PrintManager` gibt es in JVM-Tests nicht). Geprüft
+ist dort die vollständige Layout-**Berechnung** — also alle Positionen,
+Schriftgrößen, Farben und Überlauf-Entscheidungen —, nicht das Zeichnen selbst.
 
 ---
 
@@ -479,6 +539,10 @@ Vor dem Einbau gegen die Repositories `dl.google.com/dl/android/maven2` und
 | ML Kit Text Recognition | 16.0.1 |
 | ML Kit Document Scanner | 16.0.0 |
 | OkHttp / MockWebServer | 5.4.0 |
+
+PDF und Druck nutzen ausschließlich das Android-Framework
+(`android.graphics.pdf.PdfDocument`, `android.print`) — keine zusätzliche
+Bibliothek.
 
 Kompatibilität mit `minSdk 26`: alle ML-Kit- und AndroidX-Bibliotheken setzen
 `minSdk 21` oder niedriger.
@@ -508,6 +572,14 @@ Compose und Serialization werden weiterhin angewandt.
   API einschränken und ein Kontingentlimit setzen.
 - Der Android Keystore ist nur auf dem Gerät prüfbar; die Unit-Tests decken die
   Krypto-Logik ab, nicht die Keystore-Anbindung.
+- **Der Ausdruck ist nicht auf Papier erprobt.** Layout-Berechnung und
+  Segmentierung sind vollständig getestet, das Zeichnen und die PDF-Erzeugung
+  brauchen ein Gerät. Ob die Zeilen neben der Originalarbeit tatsächlich auf
+  gleicher Höhe liegen, muss ein echter Ausdruck zeigen — das ist das
+  Abnahmekriterium von Meilenstein 2.
+- Genau eine Seite je PDF; mehrseitige Arbeiten sind nicht vorgesehen.
+- Die untere Zeile jedes Bandes ist noch eine Kopie der Transkription. Der
+  Ausdruck weist das in der Fußzeile aus.
 - Genau eine Seite pro Sitzung, genau eine Sitzung zur Zeit.
 - Kein CameraX-Fallback; ohne Dokumentenscanner bleibt der Galerie-Import.
 - „Zeile teilen“ teilt die Begrenzungsbox waagerecht (obere/untere Hälfte). Das

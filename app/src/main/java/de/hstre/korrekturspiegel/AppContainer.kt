@@ -4,6 +4,7 @@ import android.content.Context
 import de.hstre.korrekturspiegel.data.ocr.CloudVisionConnectionTester
 import de.hstre.korrekturspiegel.data.ocr.CloudVisionOcrEngine
 import de.hstre.korrekturspiegel.data.ocr.LocalMlKitOcrEngine
+import de.hstre.korrekturspiegel.data.pdf.KorrekturPdfWriter
 import de.hstre.korrekturspiegel.data.security.ApiKeyStore
 import de.hstre.korrekturspiegel.data.session.PageImageRepository
 import de.hstre.korrekturspiegel.data.session.SessionRepository
@@ -66,6 +67,8 @@ class AppContainer(context: Context) {
     )
 
     val cloudVisionConnectionTester = CloudVisionConnectionTester(cloudVisionApi)
+
+    val pdfWriter = KorrekturPdfWriter()
 
     /** Liefert die Engine zum eingestellten Modus. */
     fun engineFor(mode: OcrMode): OcrEngine = when (mode) {
