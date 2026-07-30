@@ -1,0 +1,19 @@
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+build/
+
+# Der OpenRouter-API-Key darf niemals im Repository landen.
+# Er wird ausschliesslich verschluesselt auf dem Geraet gespeichert (Meilenstein 3).
+*.keystore
+!debug.keystore
+secrets.properties
+apikey.properties

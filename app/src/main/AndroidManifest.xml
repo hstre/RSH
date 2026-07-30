@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Diese App deklariert selbst keine Berechtigung:
+      - Der ML Kit Document Scanner laeuft als eigene Activity in Google Play services
+        und benoetigt daher keine CAMERA-Berechtigung dieser App.
+      - Der Galerieimport nutzt das Storage Access Framework (ACTION_OPEN_DOCUMENT)
+        und benoetigt keine Medien-Berechtigung.
+      - Die lokale Texterkennung arbeitet mit einem im APK enthaltenen Modell
+        und braucht dafuer kein Netz.
+
+      ACHTUNG: Im zusammengefuehrten Manifest erscheinen dennoch
+      android.permission.INTERNET und android.permission.ACCESS_NETWORK_STATE.
+      Sie stammen aus der ML-Kit-Abhaengigkeitskette
+      (com.google.android.datatransport:transport-backend-cct), die die
+      Nutzungsmetriken von ML Kit an Google uebertraegt. Ein dokumentierter
+      Abschalter dafuer existiert nicht; siehe README, Abschnitt
+      "Datenschutz: was tatsaechlich passiert". Der Programmcode dieser App
+      stellt keine Netzverbindung her.
+    -->
+
+    <application
+        android:name=".KorrekturspiegelApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.Korrekturspiegel">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Korrekturspiegel"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
