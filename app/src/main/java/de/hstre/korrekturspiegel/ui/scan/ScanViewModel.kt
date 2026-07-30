@@ -245,7 +245,18 @@ class ScanViewModel(
         viewModelScope.launch {
             pageImageRepository.release()
             sessionRepository.clear()
-            _uiState.value = ScanUiState(infoMessage = "Die Sitzung wurde gelöscht.")
+            // Nur die sitzungsbezogenen Felder zuruecksetzen: Modus und
+            // Schluesselstatus stammen aus Sammlern, die nicht erneut senden,
+            // nur weil hier ein neuer Zustand gesetzt wird.
+            _uiState.value = _uiState.value.copy(
+                session = null,
+                pageBitmap = null,
+                loadingImage = false,
+                runningOcr = false,
+                errorMessage = null,
+                infoMessage = "Die Sitzung wurde gelöscht.",
+                showTransferConfirmation = false,
+            )
         }
     }
 

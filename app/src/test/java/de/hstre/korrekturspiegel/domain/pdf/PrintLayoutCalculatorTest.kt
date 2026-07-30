@@ -4,6 +4,7 @@ import de.hstre.korrekturspiegel.domain.model.NormalizedRect
 import de.hstre.korrekturspiegel.domain.model.OcrLine
 import de.hstre.korrekturspiegel.domain.model.OcrPage
 import de.hstre.korrekturspiegel.domain.model.OcrUncertainty
+import de.hstre.korrekturspiegel.domain.ocr.LineEditor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -309,12 +310,15 @@ class PrintLayoutCalculatorTest {
     }
 
     @Test
-    fun `Zeilen werden vor dem Setzen in Leserichtung gebracht`() {
+    fun `die Reihenfolge der Seite wird unveraendert uebernommen`() {
+        // Massgeblich ist die Reihenfolge der Seite, nicht die Position. Nur so
+        // stimmen die gedruckten Zeilennummern mit der Pruefansicht ueberein,
+        // die die Liste ebenfalls unveraendert anzeigt.
         val layout = PrintLayoutCalculator.calculate(
             page(
-                line("c", "unten", top = 0.50f),
                 line("a", "oben", top = 0.10f),
                 line("b", "mitte", top = 0.30f),
+                line("c", "unten", top = 0.50f),
             ),
             geometry,
             measurer,
@@ -322,6 +326,24 @@ class PrintLayoutCalculatorTest {
 
         assertEquals(listOf("oben", "mitte", "unten"), layout.bands.map { it.transcription.text })
         assertEquals(listOf(1, 2, 3), layout.bands.map { it.lineNumber })
+        assertEquals(listOf("a", "b", "c"), layout.bands.map { it.lineId })
+    }
+
+    @Test
+    fun `eine von Hand eingefuegte Zeile behaelt ihren Platz im Ausdruck`() {
+        // Zwei sich leicht ueberlappende Zeilen - bei Handschrift haeufig.
+        val ausgangsseite = page(
+            line("a", "erste", top = 0.10f, height = 0.06f),
+            line("b", "zweite", top = 0.14f, height = 0.06f),
+        )
+        val bearbeitet = LineEditor.insertEmptyLineAfter(ausgangsseite, "a", "neu")
+
+        val ausdruck = PrintLayoutCalculator
+            .calculate(bearbeitet, geometry, measurer)
+            .bands.map { it.lineId }
+
+        assertEquals(bearbeitet.lines.map { it.id }, ausdruck)
+        assertEquals(listOf("a", "neu", "b"), ausdruck)
     }
 
     @Test

@@ -297,6 +297,12 @@ Die Grundlinien liegen bei einem bzw. zwei Dritteln der Bandhöhe. Beim Drucken
 kommen Seitenmaße und Ränder vom Android-Druckgerüst; das Layout wird mit diesen
 Werten **neu berechnet**, damit die Bänder auch bei abweichenden Rändern stimmen.
 
+**Die Reihenfolge der Seite ist maßgeblich** und wird beim Setzen nicht erneut
+sortiert. Die OCR-Engine bringt die Zeilen in Leserichtung, die Zeilenoperationen
+erhalten sie. Ein erneutes Sortieren könnte eine von Hand eingefügte Zeile
+verschieben — dann stimmten die gedruckten Zeilennummern nicht mehr mit der
+Prüfansicht überein. Ein Test hält diese Zusicherung fest.
+
 **Schriftgröße** wird je Band automatisch bestimmt: höchstens 9 pt, begrenzt
 durch ein Drittel der Bandhöhe, dann in 0,25-pt-Schritten verkleinert, bis die
 Zeile in die Breite passt — Untergrenze 5 pt. Passt sie auch dann nicht, wird
@@ -546,7 +552,7 @@ hellgrau = Hilfsangaben.
 
 ### Unit-Tests (`./gradlew test`)
 
-202 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
+211 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
 einzigen Aufruf an Google oder OpenRouter**.
 
 | Testklasse | Prüft |
@@ -569,6 +575,15 @@ einzigen Aufruf an Google oder OpenRouter**.
 | `CorrectionValidatorTest` | fehlende, unbekannte und doppelte `line_id`, abweichendes `original`, Reihenfolge der Anfrage, Reparaturhinweis |
 | `OpenRouterCorrectionEngineTest` | nur Text und kein Bild in der Anfrage, Systemanweisung vollständig, Bearer-Header, Markdown-verpacktes JSON, genau ein Reparaturversuch, vertauschte Zuordnung wird abgelehnt, kein Schlüssel im Fehlertext |
 | `FakeCorrectionEngineTest` | Attrappe besteht die Prüfung, Weg von der Korrektur bis ins Drucklayout, rote Markierung nur auf der Änderung |
+| `CorrectionStartRulesTest` | Korrektur ist ohne API-Schlüssel, ohne bestätigte Transkription und ohne Modell-ID gesperrt |
+
+### Was bewusst nicht als UI-Test existiert
+
+Zwei Zusicherungen aus Abschnitt 16 — „Korrektur kann ohne API-Key nicht
+gestartet werden" und der Zustand der Druckvorschau — sind reine Zustandslogik
+und werden als **Unit-Test** geprüft (`CorrectionStartRulesTest`). Ein UI-Test,
+der nur nachsieht, ob eine Schaltfläche existiert, würde die Zusicherung nicht
+belegen, aber so aussehen, als täte er es.
 
 ### Gerätetests (`./gradlew connectedDebugAndroidTest`)
 
@@ -668,6 +683,11 @@ Compose und Serialization werden weiterhin angewandt.
   API einschränken und ein Kontingentlimit setzen.
 - Der Android Keystore ist nur auf dem Gerät prüfbar; die Unit-Tests decken die
   Krypto-Logik ab, nicht die Keystore-Anbindung.
+- **Der Schwellenwert wirkt nicht rückwirkend.** Er wird beim Erkennen gelesen;
+  die blauen Markierungen einer bereits erkannten Seite ändern sich nicht, wenn
+  man ihn danach verstellt. Dafür müsste die Erkennung erneut laufen. Die
+  Wortkonfidenzen werden nicht mitgespeichert, ein nachträgliches Neuberechnen
+  wäre daher kein kleiner Eingriff.
 - **Der Ausdruck ist nicht auf Papier erprobt.** Layout-Berechnung und
   Segmentierung sind vollständig getestet, das Zeichnen und die PDF-Erzeugung
   brauchen ein Gerät. Ob die Zeilen neben der Originalarbeit tatsächlich auf

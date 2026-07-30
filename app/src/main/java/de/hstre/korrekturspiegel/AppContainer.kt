@@ -32,10 +32,19 @@ class AppContainer(context: Context) {
         encodeDefaults = true
     }
 
-    /** Netzwerk-JSON: Google sendet Felder, die uns nicht interessieren. */
+    /**
+     * JSON fuer Netzantworten.
+     *
+     * `coerceInputValues` bildet ein ausdrueckliches `null` bei einem
+     * nicht-nullbaren Feld auf dessen Vorgabewert ab, statt die ganze Antwort
+     * scheitern zu lassen. Fremde Dienste und Sprachmodelle senden solche
+     * Nullwerte durchaus — eine sonst brauchbare Antwort daran zu verlieren,
+     * waere unnoetig.
+     */
     private val networkJson: Json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
+        coerceInputValues = true
     }
 
     val settingsRepository = SettingsRepository(appContext)

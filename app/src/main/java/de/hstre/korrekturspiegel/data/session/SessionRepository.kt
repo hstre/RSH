@@ -53,12 +53,6 @@ class SessionRepository(
     /** Datei des normalisierten Arbeitsbildes einer Sitzung. */
     fun imageFile(session: WorkSession): File = File(imageDirectory, session.imageFileName)
 
-    /** True, wenn eine gespeicherte Sitzung samt Bild vorliegt. */
-    suspend fun hasPersistedSession(): Boolean = withContext(ioDispatcher) {
-        val stored = readSessionFile() ?: return@withContext false
-        imageFile(stored).isFile
-    }
-
     /**
      * Laedt eine gespeicherte Sitzung in den Speicher. Fehlt das Bild, wird die
      * Sitzung als unbrauchbar verworfen.

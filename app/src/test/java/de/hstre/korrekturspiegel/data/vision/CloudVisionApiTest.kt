@@ -25,7 +25,7 @@ class CloudVisionApiTest {
     private lateinit var server: MockWebServer
     private lateinit var api: CloudVisionApi
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; coerceInputValues = true }
 
     private val request = VisionBatchRequest(
         requests = listOf(

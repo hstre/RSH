@@ -127,7 +127,7 @@ class OpenRouterCorrectionEngine(
         )
 
         return api.chat(request, apiKey).mapCatching { response ->
-            response.error.message?.let { message -> error("OpenRouter meldet: $message") }
+            response.error?.message?.let { message -> error("OpenRouter meldet: $message") }
             val content = response.text
                 ?: error("Die Antwort enthielt keinen Text.")
             val payload = runCatching {

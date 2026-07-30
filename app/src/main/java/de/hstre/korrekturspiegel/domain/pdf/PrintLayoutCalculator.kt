@@ -70,7 +70,12 @@ object PrintLayoutCalculator {
         corrections: Map<String, String> = emptyMap(),
         footerText: String? = null,
     ): PrintPageLayout {
-        val lines = LineOrdering.sortByReadingOrder(page.lines)
+        // Die Reihenfolge der Seite ist massgeblich und wird **nicht** erneut
+        // sortiert. Sie wird von der OCR-Engine in Leserichtung gebracht und
+        // von den Zeilenoperationen erhalten. Ein erneutes Sortieren koennte
+        // eine von Hand eingefuegte Zeile verschieben — dann stimmten die
+        // gedruckten Zeilennummern nicht mehr mit der Pruefansicht ueberein.
+        val lines = page.lines
         if (lines.isEmpty()) {
             return PrintPageLayout(
                 geometry = geometry,

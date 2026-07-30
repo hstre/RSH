@@ -28,7 +28,7 @@ class OpenRouterCorrectionEngineTest {
     private lateinit var server: MockWebServer
     private lateinit var engine: OpenRouterCorrectionEngine
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; coerceInputValues = true }
 
     private val lines = listOf(
         CorrectionRequestLine("uuid-1", "Ich wahr gestern im Kino"),
@@ -277,6 +277,24 @@ class OpenRouterCorrectionEngineTest {
 
         val result = engine.correct(lines).getOrThrow()
 
+        assertNull(result.costUsd)
+    }
+
+    @Test
+    fun `ausdrueckliche Nullwerte in der Antwort brechen nichts`() = runTest {
+        // Fremde Dienste senden durchaus "error": null oder "usage": null.
+        val escaped = json.encodeToString(gueltigeKorrektur)
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"id":"gen-1","model":"anbieter/modell","error":null,"usage":null,
+                    "choices":[{"message":{"role":"assistant","content":$escaped},
+                                "finish_reason":null}]}""",
+            ),
+        )
+
+        val result = engine.correct(lines).getOrThrow()
+
+        assertEquals(2, result.lines.size)
         assertNull(result.costUsd)
     }
 

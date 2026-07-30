@@ -196,7 +196,12 @@ object ImageUtils {
         val scale = maxWidth.toFloat() / cropped.width
         val scaledHeight = (cropped.height * scale).toInt().coerceAtLeast(1)
         val scaled = Bitmap.createScaledBitmap(cropped, maxWidth, scaledHeight, true)
-        if (scaled != cropped) cropped.recycle()
+        // `createBitmap` gibt bei einem unveraenderlichen Quellbild und einem
+        // Ausschnitt ueber das gesamte Bild die **Quelle selbst** zurueck. Die
+        // gehoert dem Aufrufer (dem gemeinsamen Seitenbild) und darf niemals
+        // freigegeben werden — sonst zeichnet die Oberflaeche anschliessend auf
+        // ein freigegebenes Bitmap.
+        if (scaled !== cropped && cropped !== source) cropped.recycle()
         return scaled
     }
 

@@ -80,7 +80,7 @@ data class OpenRouterChatResponse(
     val model: String? = null,
     val choices: List<OpenRouterChoice> = emptyList(),
     val usage: OpenRouterUsage? = null,
-    val error: OpenRouterError = OpenRouterError(),
+    val error: OpenRouterError? = null,
 ) {
     val text: String? get() = choices.firstOrNull()?.message?.content
 }
