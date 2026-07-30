@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -19,6 +20,13 @@ data class AppSettings(
     val ocrConfidenceThreshold: Float = UncertaintyDetector.DEFAULT_CONFIDENCE_THRESHOLD,
     /** Gewaehlter Erkennungsmodus. Standard ist die lokale Erkennung. */
     val ocrMode: OcrMode = OcrMode.LOCAL,
+    /**
+     * Frei eintragbare OpenRouter-Modell-ID fuer die Korrektur. Bewusst keine
+     * fest eingebaute Vorgabe (Abschnitt 8.1 der Spezifikation).
+     */
+    val correctionModelId: String = "",
+    /** Temporaere Daten nach erfolgreichem Druck automatisch loeschen. */
+    val deleteAfterPrint: Boolean = false,
 )
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -41,6 +49,8 @@ class SettingsRepository(private val context: Context) {
                     ?: UncertaintyDetector.DEFAULT_CONFIDENCE_THRESHOLD,
             ),
             ocrMode = OcrMode.fromName(preferences[KEY_OCR_MODE]),
+            correctionModelId = preferences[KEY_CORRECTION_MODEL].orEmpty(),
+            deleteAfterPrint = preferences[KEY_DELETE_AFTER_PRINT] ?: false,
         )
     }
 
@@ -55,8 +65,18 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[KEY_OCR_MODE] = mode.name }
     }
 
+    suspend fun setCorrectionModelId(value: String) {
+        context.settingsDataStore.edit { it[KEY_CORRECTION_MODEL] = value.trim() }
+    }
+
+    suspend fun setDeleteAfterPrint(value: Boolean) {
+        context.settingsDataStore.edit { it[KEY_DELETE_AFTER_PRINT] = value }
+    }
+
     private companion object {
         val KEY_CONFIDENCE_THRESHOLD = floatPreferencesKey("ocr_confidence_threshold")
         val KEY_OCR_MODE = stringPreferencesKey("ocr_mode")
+        val KEY_CORRECTION_MODEL = stringPreferencesKey("correction_model_id")
+        val KEY_DELETE_AFTER_PRINT = booleanPreferencesKey("delete_after_print")
     }
 }

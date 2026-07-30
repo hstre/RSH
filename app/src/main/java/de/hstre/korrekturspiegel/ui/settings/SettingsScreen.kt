@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +48,8 @@ import kotlin.math.roundToInt
 /** Test-Tags fuer UI-Tests. */
 const val TAG_CONFIDENCE_SLIDER = "settings_confidence_slider"
 const val TAG_CLOUD_KEY_FIELD = "settings_cloud_key_field"
+const val TAG_OPENROUTER_KEY_FIELD = "settings_openrouter_key_field"
+const val TAG_CORRECTION_MODEL_FIELD = "settings_correction_model_field"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,6 +129,52 @@ fun SettingsScreen(
                 )
             }
 
+            SettingsSection(title = "OpenRouter (Korrektur)") {
+                Text(
+                    if (state.hasOpenRouterKey) {
+                        "Ein Schlüssel ist hinterlegt."
+                    } else {
+                        "Kein Schlüssel hinterlegt."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(8.dp))
+                SecretKeyField(
+                    label = "OpenRouter API-Schlüssel",
+                    tag = TAG_OPENROUTER_KEY_FIELD,
+                    hasKey = state.hasOpenRouterKey,
+                    onSave = viewModel::saveOpenRouterKey,
+                    onDelete = viewModel::deleteOpenRouterKey,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = state.correctionModelId,
+                    onValueChange = viewModel::onCorrectionModelChanged,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(TAG_CORRECTION_MODEL_FIELD),
+                    label = { Text("Korrektur-Modell-ID") },
+                    placeholder = { Text("z. B. anbieter/modellname") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Die Modell-ID ist frei eintragbar und steht bewusst nicht im " +
+                        "Programm. Das Modell muss strukturierte Ausgabe (JSON-Schema) " +
+                        "beherrschen. Übertragen wird nur der bestätigte Text, nie das " +
+                        "Seitenbild.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             SettingsSection(title = "Unsichere Erkennung") {
                 Text(
                     "Schwelle: ${(state.confidenceThreshold * 100).roundToInt()} %",
@@ -160,6 +211,18 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = state.deleteAfterPrint,
+                        onCheckedChange = viewModel::onDeleteAfterPrintChanged,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Nach dem Speichern des PDF automatisch löschen",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = viewModel::deleteAllTemporaryData,
@@ -198,21 +261,56 @@ private fun CloudKeyEditor(
     onDelete: () -> Unit,
     onTest: () -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
-
     Text(
         if (hasKey) "Ein Schlüssel ist hinterlegt." else "Kein Schlüssel hinterlegt.",
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Medium,
     )
     Spacer(Modifier.height(8.dp))
+    SecretKeyField(
+        label = "API-Schlüssel",
+        tag = TAG_CLOUD_KEY_FIELD,
+        hasKey = hasKey,
+        enabled = !testing,
+        onSave = onSave,
+        onDelete = onDelete,
+        extraButton = {
+            OutlinedButton(onClick = onTest, enabled = hasKey && !testing) {
+                Text("Verbindung testen")
+            }
+        },
+    )
+    if (testing) {
+        Spacer(Modifier.height(8.dp))
+        CircularProgressIndicator(modifier = Modifier.height(22.dp))
+    }
+}
+
+/**
+ * Eingabefeld fuer ein Geheimnis.
+ *
+ * Der eingegebene Wert wird nach dem Speichern sofort aus dem Feld entfernt —
+ * er soll nicht laenger als noetig in der Oberflaeche stehen.
+ */
+@Composable
+private fun SecretKeyField(
+    label: String,
+    tag: String,
+    hasKey: Boolean,
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit,
+    enabled: Boolean = true,
+    extraButton: (@Composable () -> Unit)? = null,
+) {
+    var input by remember { mutableStateOf("") }
+
     OutlinedTextField(
         value = input,
         onValueChange = { input = it },
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(TAG_CLOUD_KEY_FIELD),
-        label = { Text("API-Schlüssel") },
+            .testTag(tag),
+        label = { Text(label) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
@@ -229,18 +327,10 @@ private fun CloudKeyEditor(
                 onSave(input)
                 input = ""
             },
-            enabled = input.isNotBlank() && !testing,
+            enabled = input.isNotBlank() && enabled,
         ) { Text("Speichern") }
-        OutlinedButton(onClick = onTest, enabled = hasKey && !testing) {
-            Text("Verbindung testen")
-        }
-        OutlinedButton(onClick = onDelete, enabled = hasKey && !testing) {
-            Text("Löschen")
-        }
-    }
-    if (testing) {
-        Spacer(Modifier.height(8.dp))
-        CircularProgressIndicator(modifier = Modifier.height(22.dp))
+        extraButton?.invoke()
+        OutlinedButton(onClick = onDelete, enabled = hasKey && enabled) { Text("Löschen") }
     }
 }
 

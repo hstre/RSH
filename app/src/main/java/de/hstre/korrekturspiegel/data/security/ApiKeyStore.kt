@@ -79,6 +79,9 @@ class ApiKeyStore(
         /** Name des Cloud-Vision-Schluessels. */
         const val CLOUD_VISION = "cloud_vision_api_key"
 
+        /** Name des OpenRouter-Schluessels fuer die Korrektur. */
+        const val OPEN_ROUTER = "openrouter_api_key"
+
         /**
          * Gekuerzte Anzeigeform: nur die letzten vier Zeichen bleiben lesbar.
          * Reine Zeichenkettenoperation, daher hier und nicht in der Oberflaeche.

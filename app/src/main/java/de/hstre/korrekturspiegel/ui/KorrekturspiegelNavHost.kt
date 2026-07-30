@@ -5,6 +5,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import de.hstre.korrekturspiegel.ui.correction.CorrectionScreen
 import de.hstre.korrekturspiegel.ui.home.HomeScreen
 import de.hstre.korrekturspiegel.ui.printpreview.PrintPreviewScreen
 import de.hstre.korrekturspiegel.ui.review.ReviewScreen
@@ -16,6 +17,7 @@ object Routes {
     const val HOME = "home"
     const val SCAN = "scan"
     const val REVIEW = "review"
+    const val CORRECTION = "correction"
     const val PRINT_PREVIEW = "printpreview"
     const val SETTINGS = "settings"
 }
@@ -48,6 +50,17 @@ fun KorrekturspiegelNavHost(
                 onFinished = {
                     navController.popBackStack(Routes.HOME, inclusive = false)
                 },
+                onOpenCorrection = {
+                    navController.navigate(Routes.CORRECTION) { launchSingleTop = true }
+                },
+                onOpenPrintPreview = {
+                    navController.navigate(Routes.PRINT_PREVIEW) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(Routes.CORRECTION) {
+            CorrectionScreen(
+                onBack = { navController.popBackStack() },
                 onOpenPrintPreview = {
                     navController.navigate(Routes.PRINT_PREVIEW) { launchSingleTop = true }
                 },

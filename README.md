@@ -13,10 +13,13 @@ Package: `de.hstre.korrekturspiegel`
 
 ## Stand der Umsetzung
 
-Umgesetzt sind **Meilenstein 0** (Projektgrundlage), **Meilenstein 1**
-(Scan und lokale OCR), die **Cloud-Vision-Erkennung** als zweite, optionale
-OCR-Engine (gegenüber dem Plan vorgezogen) und **Meilenstein 2**
-(positionsgleiche PDF-Ausgabe, Vorschau, Druck).
+Umgesetzt sind die Meilensteine **0** (Projektgrundlage), **1** (Scan und
+lokale OCR), **2** (positionsgleiche PDF-Ausgabe, Vorschau, Druck) und **3**
+(Korrekturvorschläge mit rotem Diff) sowie die **Cloud-Vision-Erkennung** als
+zweite, optionale OCR-Engine.
+
+Damit ist die in Abschnitt 17 der Spezifikation beschriebene *erste brauchbare
+Version* inhaltlich vollständig. Offen bleibt der Praxistest auf einem Gerät.
 
 | Meilenstein | Inhalt | Stand |
 |---|---|---|
@@ -24,18 +27,21 @@ OCR-Engine (gegenüber dem Plan vorgezogen) und **Meilenstein 2**
 | 1 | Scan/Import, lokale OCR, Zeilenpositionen, blaue Unsicherheiten, Zeilenbearbeitung, temporäre Sitzung | fertig |
 | 4′ | Cloud-Vision-OCR als zweite Engine, verschlüsselter API-Key, EU-Endpunkt | fertig |
 | 2 | Positionsgleiche PDF-Ausgabe, Druckvorschau, PDF speichern, Druckdialog | fertig |
-| 3 | Korrekturvorschläge, roter Diff | **nicht begonnen** |
-| 5 | Praxistest | **nicht begonnen** |
+| 3 | OpenRouter-Korrektur, Antwortprüfung, lokaler Diff, roter Ausdruck | fertig |
+| 5 | Praxistest auf einem Gerät | **offen** |
 
-Meilenstein 4 war ursprünglich als OpenRouter-Vision-OCR geplant. Er wurde
-durch **Google Cloud Vision** ersetzt und vorgezogen — Begründung im Abschnitt
-„Warum Cloud Vision statt eines Sprachmodells".
+Meilenstein 4 war ursprünglich als OpenRouter-Vision-OCR geplant. Er wurde für
+die **Erkennung** durch Google Cloud Vision ersetzt und vorgezogen — Begründung
+im Abschnitt „Warum Cloud Vision statt eines Sprachmodells". Für die
+**Korrektur** bleibt es bei OpenRouter: dort ist ein Sprachmodell genau richtig,
+weil Korrigieren erwünscht ist.
 
-Was in der App **nicht** vorhanden ist: Korrekturvorschläge, roter Diff,
-mehrseitige Arbeiten. Die untere Zeile jedes Zeilenbandes ist derzeit eine
-gekennzeichnete Kopie der Transkription — das steht so in der App und als
-Fußzeile auf dem Ausdruck, damit der Druck nicht wie eine geprüfte Korrektur
-wirkt.
+Was in der App **nicht** vorhanden ist: mehrseitige Arbeiten, Grammatikkorrektur
+(laut Spezifikation ausdrücklich kein Teil des MVP) und der automatische
+Vergleich zweier OCR-Engines. Ohne angeforderte Korrektur ist die untere Zeile
+jedes Zeilenbandes eine gekennzeichnete Kopie der Transkription — das steht so
+in der App und als Fußzeile auf dem Ausdruck, damit der Druck nicht wie eine
+geprüfte Korrektur wirkt.
 
 ---
 
@@ -60,12 +66,16 @@ wirkt.
    Meilenstein 3 die Voraussetzung für einen Korrekturvorschlag.
 6. **Letzte Sitzung fortsetzen** — erscheint nur, wenn wirklich eine temporäre
    Sitzung samt Bild vorliegt.
-7. **Druckvorschau** — A4 hoch, jede erkannte Zeile als positionsgleiches Band:
+7. **Korrekturvorschläge** — erst nach Bestätigung der Transkription, mit
+   Rückfrage vor der Übertragung. Oben die Schülerfassung unverändert, unten die
+   Korrektur mit **rot** markierten Änderungen. Nur Rechtschreibung,
+   Groß-/Kleinschreibung und Interpunktion.
+8. **Druckvorschau** — A4 hoch, jede erkannte Zeile als positionsgleiches Band:
    oben die Transkription, unten die Korrekturzeile. Der Ausdruck lässt sich
    neben die Originalarbeit legen.
-8. **PDF speichern** (Storage Access Framework) und **Drucken** über den
-   Android-Druckdialog.
-9. **Alle temporären Daten löschen** — mit Rückfrage.
+9. **PDF speichern** (Storage Access Framework) und **Drucken** über den
+   Android-Druckdialog; optional automatisches Löschen nach dem Speichern.
+10. **Alle temporären Daten löschen** — mit Rückfrage.
 
 Original und Korrektur sind strikt getrennt: die Transkription überträgt
 buchstabengetreu. Rechtschreibfehler, Groß-/Kleinschreibung, Satzzeichen,
@@ -308,6 +318,80 @@ keiner.
 
 ---
 
+## Korrekturvorschläge
+
+Schritt B der Verarbeitung, strikt getrennt von der Transkription. Die Korrektur
+lässt sich erst starten, **nachdem** der Nutzer die Transkription bestätigt hat,
+und fragt vor jeder Übertragung nach. Gesendet wird ausschließlich der bestätigte
+Text — **nie das Seitenbild**.
+
+### Einrichtung
+
+*Einstellungen → OpenRouter (Korrektur)*: API-Schlüssel eintragen und eine
+**Korrektur-Modell-ID** angeben. Die Modell-ID ist ein freies Textfeld und steht
+bewusst nicht im Programm — das Modell ist damit austauschbar, ohne die App zu
+ändern. Es muss strukturierte Ausgabe nach JSON-Schema beherrschen.
+
+Der Schlüssel liegt genauso verschlüsselt wie der Cloud-Vision-Schlüssel
+(Android Keystore, AES-GCM) und geht als `Authorization: Bearer` mit, nie in der
+Adresse.
+
+### Was korrigiert wird — und was nicht
+
+Erlaubt sind nur Rechtschreibung, Groß-/Kleinschreibung und Interpunktion. Die
+Systemanweisung entspricht wortgleich Abschnitt 10 der Spezifikation und
+schließt Stilverbesserung, andere Wortwahl, Umformulierung, Vereinfachung,
+inhaltliche Ergänzung, Grammatiküberarbeitung, Bewertung, Note und
+pädagogischen Kommentar einzeln aus. Ein Test prüft, dass diese Sätze
+tatsächlich in der Anfrage stehen.
+
+Grammatik ist laut Spezifikation ausdrücklich **kein** Teil des MVP.
+
+### Prüfung vor der Anzeige
+
+Jede Antwort wird geprüft, bevor sie überhaupt sichtbar wird:
+
+- alle gesendeten `line_id` sind vorhanden,
+- keine unbekannte und keine doppelte `line_id`,
+- `original` stimmt **zeichengenau** mit dem gesendeten Text überein,
+- keine Zeile fehlt, keine ist zusätzlich da.
+
+Schlägt die Prüfung fehl, wird die Antwort verworfen und **höchstens einmal**
+mit einem Reparaturhinweis erneut angefragt. Danach wird abgebrochen.
+
+Das ist kein Formalismus: verrutscht die Zuordnung, stünde die Korrektur eines
+fremden Satzes unter der Schülerzeile — auf dem Ausdruck fiele das kaum auf.
+Lieber gar kein Ergebnis als ein falsch zugeordnetes. Ein Test füttert genau
+diesen Fall (vertauschte Zuordnung) ein und stellt sicher, dass er abgelehnt
+wird.
+
+### Roter Diff — lokal berechnet
+
+Der sichtbare Unterschied wird **nicht** aus den Angaben des Modells übernommen,
+sondern lokal aus Transkription und Korrektur berechnet (Abschnitt 11).
+Zweistufig:
+
+1. **tokenbasiert** — Wörter, Leerzeichenfolgen und einzelne Satzzeichen sind je
+   ein Token,
+2. innerhalb ersetzter Stellen zusätzlich **zeichenbasiert**.
+
+Dadurch wird bei „wahr" → „war" nur das überzählige *h* markiert und nicht das
+ganze Wort. Ausgabe über `AnnotatedString`, kein HTML; der Diff fügt keine
+Zeilenumbrüche ein.
+
+In der Oberfläche: oben die Schülerfassung (unsichere Stellen blau, gelöschte
+Zeichen rot durchgestrichen), unten die Korrektur mit roten Einfügungen. Im
+Ausdruck dieselbe Farbgebung.
+
+Modell-ID und Kosten des Aufrufs werden angezeigt, soweit die Antwort sie
+hergibt.
+
+Ändert der Nutzer nach einer Korrektur noch eine Transkriptionszeile, werden die
+Vorschläge automatisch verworfen — sie beziehen sich auf den vorherigen Text und
+wären danach falsch zugeordnet.
+
+---
+
 ## Datenschutz: was tatsächlich passiert
 
 Was die App selbst tut:
@@ -365,6 +449,7 @@ app/src/main/java/de/hstre/korrekturspiegel/
     home/       HomeScreen, HomeViewModel
     scan/       ScanScreen, ScanViewModel
     review/     ReviewScreen, ReviewViewModel, LineReviewCard
+    correction/ CorrectionScreen, CorrectionViewModel
     printpreview/ PrintPreviewScreen, PrintPreviewViewModel
     settings/   SettingsScreen, SettingsViewModel
     components/ TranscriptionText (blaue Markierung), LineCropImage
@@ -373,6 +458,7 @@ app/src/main/java/de/hstre/korrekturspiegel/
     model/      OcrModels, CorrectionModels, WorkSession
     ocr/        OcrEngine, LineOrdering, UncertaintyDetector,
                 OcrElementSpans, LineEditor
+    correction/ CorrectionEngine, CorrectionValidator
     pdf/        PrintGeometry, PrintLayout, PrintLayoutCalculator,
                 TextSegmentation
   data/
@@ -381,15 +467,16 @@ app/src/main/java/de/hstre/korrekturspiegel/
                 CloudVisionConnectionTester, FakeOcrEngine (mit SampleOcrPages),
                 SampleStudentText, DemoPageRenderer
     vision/     CloudVisionApi (OkHttp), CloudVisionDtos, CloudVisionMapper
+    openrouter/ OpenRouterApi, OpenRouterDtos
+    correction/ OpenRouterCorrectionEngine, FakeCorrectionEngine
     security/   ApiKeyStore, CryptoEnvelope, SecretKeyProvider
     pdf/        KorrekturPdfWriter, PdfPageRenderer, KorrekturPrintAdapter
     session/    SessionRepository, PageImageRepository
     settings/   SettingsRepository (DataStore)
-  util/         CoordinateMapper, ImageUtils, CacheCleaner
+  util/         CoordinateMapper, ImageUtils, CacheCleaner, DiffCalculator
 ```
 
-Noch nicht vorhanden, weil zu späteren Meilensteinen gehörend:
-`domain/correction/`, `data/openrouter/`.
+Die Projektstruktur entspricht damit Abschnitt 14 der Spezifikation.
 
 ### OCR-Schnittstelle
 
@@ -459,8 +546,8 @@ hellgrau = Hilfsangaben.
 
 ### Unit-Tests (`./gradlew test`)
 
-148 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
-einzigen Aufruf an Google**.
+202 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
+einzigen Aufruf an Google oder OpenRouter**.
 
 | Testklasse | Prüft |
 |---|---|
@@ -478,6 +565,10 @@ einzigen Aufruf an Google**.
 | `CryptoEnvelopeTest` | Ver-/Entschlüsselung, zufälliger IV, falscher Schlüssel, erkannte Manipulation, verkürzte Anzeigeform |
 | `PrintLayoutCalculatorTest` | Bandoberkante = Zeilenposition, Bandunterkante = nächste Zeile, letztes Band mit medianem Abstand, keine Überlappung, Seitenhöhe verdoppelt sich nicht, Drittel-Grundlinien, Schriftgrößen-Grenzen, Überlauf-Markierung ohne Umbruch, blaue Spannen, entartete Bänder |
 | `TextSegmentationTest` | Einfärbung verliert und verdoppelt kein Zeichen, überlappende/verschachtelte/ungültige Spannen, Umlaute |
+| `DiffCalculatorTest` | Tokenisierung, „wahr"→„war" markiert nur das *h*, Groß-/Kleinschreibung, eingefügte und entfernte Satzzeichen, mehrere Änderungen je Zeile, Markierungen immer im Text und überschneidungsfrei, keine Zeilenumbrüche |
+| `CorrectionValidatorTest` | fehlende, unbekannte und doppelte `line_id`, abweichendes `original`, Reihenfolge der Anfrage, Reparaturhinweis |
+| `OpenRouterCorrectionEngineTest` | nur Text und kein Bild in der Anfrage, Systemanweisung vollständig, Bearer-Header, Markdown-verpacktes JSON, genau ein Reparaturversuch, vertauschte Zuordnung wird abgelehnt, kein Schlüssel im Fehlertext |
+| `FakeCorrectionEngineTest` | Attrappe besteht die Prüfung, Weg von der Korrektur bis ins Drucklayout, rote Markierung nur auf der Änderung |
 
 ### Gerätetests (`./gradlew connectedDebugAndroidTest`)
 
@@ -503,14 +594,19 @@ angewandt wird. Es werden keine Erkennungsergebnisse vorgetäuscht. Einschränku
 die Demo-Seite ist gedruckt, nicht handschriftlich — sie zeigt den Ablauf und die
 Positionstreue, nicht die Erkennungsqualität bei Handschrift.
 
-Die HTTP-Schicht wird gegen einen lokalen `MockWebServer` geprüft, nie gegen
-Google. Echte Cloud-Vision-Aufrufe kosten Kontingent und wären nicht
-reproduzierbar; Abschnitt 16 der Spezifikation schließt sie in automatisierten
-Tests aus. OpenRouter ist noch überhaupt nicht eingebunden.
+Beide HTTP-Schichten werden gegen einen lokalen `MockWebServer` geprüft, nie
+gegen Google oder OpenRouter. Echte Aufrufe kosten Kontingent bzw. Geld und
+wären nicht reproduzierbar; Abschnitt 16 der Spezifikation schließt sie in
+automatisierten Tests aus.
+
+`FakeOcrEngine` und `FakeCorrectionEngine` erlauben es, Oberfläche und
+PDF-Erzeugung ohne reale Schnittstellenaufrufe zu prüfen. Beide werden in der
+App **nicht** als Modus angeboten.
 
 Nicht durch Tests abgedeckt und nur auf dem Gerät prüfbar: der Android Keystore
-(`AndroidKeystoreSecretKeyProvider`), der echte Cloud-Vision-Aufruf samt
-Authentifizierung sowie die eigentliche PDF-Erzeugung und das Zeichnen
+(`AndroidKeystoreSecretKeyProvider`), die echten Aufrufe an Cloud Vision und
+OpenRouter samt Authentifizierung sowie die eigentliche PDF-Erzeugung und das
+Zeichnen
 (`PdfDocument`, `Canvas`, `PrintManager` gibt es in JVM-Tests nicht). Geprüft
 ist dort die vollständige Layout-**Berechnung** — also alle Positionen,
 Schriftgrößen, Farben und Überlauf-Entscheidungen —, nicht das Zeichnen selbst.
@@ -578,8 +674,17 @@ Compose und Serialization werden weiterhin angewandt.
   gleicher Höhe liegen, muss ein echter Ausdruck zeigen — das ist das
   Abnahmekriterium von Meilenstein 2.
 - Genau eine Seite je PDF; mehrseitige Arbeiten sind nicht vorgesehen.
-- Die untere Zeile jedes Bandes ist noch eine Kopie der Transkription. Der
-  Ausdruck weist das in der Fußzeile aus.
+- **Kein echter Korrekturaufruf erprobt.** Ob ein konkretes Modell die
+  Systemanweisung einhält — also wirklich nur Rechtschreibung, Groß-/Klein­
+  schreibung und Interpunktion ändert und nicht doch den Stil glättet —, lässt
+  sich nur mit echten Aufrufen feststellen. Die Antwortprüfung fängt falsche
+  Zuordnungen ab, **nicht** aber eine inhaltlich zu weit gehende Korrektur:
+  ändert das Modell eigenmächtig die Wortwahl, ist das eine gültige Antwort mit
+  unerwünschtem Inhalt. Deshalb bleibt die Prüfung durch die Lehrkraft
+  unverzichtbar; die Oberfläche sagt das auch.
+- Ohne angeforderte Korrektur ist die untere Zeile eine Kopie der Transkription.
+  Der Ausdruck weist das in der Fußzeile aus.
+- Grammatik wird nicht korrigiert (laut Spezifikation kein Teil des MVP).
 - Genau eine Seite pro Sitzung, genau eine Sitzung zur Zeit.
 - Kein CameraX-Fallback; ohne Dokumentenscanner bleibt der Galerie-Import.
 - „Zeile teilen“ teilt die Begrenzungsbox waagerecht (obere/untere Hälfte). Das

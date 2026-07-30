@@ -81,5 +81,10 @@ class KorrekturPdfWriter(
         const val PLACEHOLDER_FOOTER =
             "Korrekturspiegel · untere Zeile noch ohne Korrekturvorschläge " +
                 "(folgt in Meilenstein 3) · keine Bewertung, keine Note"
+
+        /** Fusszeile, wenn Korrekturvorschlaege vorliegen. */
+        const val CORRECTION_FOOTER =
+            "Korrekturspiegel · untere Zeile: Vorschläge für Rechtschreibung, " +
+                "Groß-/Kleinschreibung und Interpunktion · keine Bewertung, keine Note"
     }
 }

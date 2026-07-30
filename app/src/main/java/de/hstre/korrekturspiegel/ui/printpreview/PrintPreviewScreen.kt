@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import de.hstre.korrekturspiegel.data.pdf.KorrekturPdfWriter
 import de.hstre.korrekturspiegel.data.pdf.KorrekturPrintAdapter
 import de.hstre.korrekturspiegel.ui.theme.korrekturFarben
 
@@ -121,10 +120,20 @@ fun PrintPreviewScreen(
                         }
                     }
 
+                    if (state.sessionDeleted) {
+                        MessageCard(
+                            "Die Sitzung wurde nach dem Speichern gelöscht. Drucken ist " +
+                                "jetzt nicht mehr möglich; die gespeicherte PDF-Datei " +
+                                "bleibt erhalten.",
+                            isError = false,
+                            onDismiss = viewModel::clearMessages,
+                        )
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { startPrint(context, viewModel, state) },
-                            enabled = !state.saving,
+                            enabled = !state.saving && !state.sessionDeleted,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -135,7 +144,7 @@ fun PrintPreviewScreen(
                             onClick = {
                                 saveLauncher.launch(PrintPreviewViewModel.SUGGESTED_FILE_NAME)
                             },
-                            enabled = !state.saving,
+                            enabled = !state.saving && !state.sessionDeleted,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -164,10 +173,13 @@ private fun startPrint(
 ) {
     val page = state.page ?: return
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+    // Ausdruck, Vorschau und gespeicherte Datei bekommen dieselben Korrekturen
+    // und dieselbe Fusszeile.
     val adapter = KorrekturPrintAdapter(
         context = context,
         page = page,
-        footerText = KorrekturPdfWriter.PLACEHOLDER_FOOTER,
+        corrections = state.corrections,
+        footerText = state.footerText,
     )
     val attributes = PrintAttributes.Builder()
         .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asPortrait())

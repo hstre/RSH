@@ -1,6 +1,7 @@
 package de.hstre.korrekturspiegel
 
 import android.content.Context
+import de.hstre.korrekturspiegel.data.correction.OpenRouterCorrectionEngine
 import de.hstre.korrekturspiegel.data.ocr.CloudVisionConnectionTester
 import de.hstre.korrekturspiegel.data.ocr.CloudVisionOcrEngine
 import de.hstre.korrekturspiegel.data.ocr.LocalMlKitOcrEngine
@@ -9,8 +10,10 @@ import de.hstre.korrekturspiegel.data.security.ApiKeyStore
 import de.hstre.korrekturspiegel.data.session.PageImageRepository
 import de.hstre.korrekturspiegel.data.session.SessionRepository
 import de.hstre.korrekturspiegel.data.settings.SettingsRepository
+import de.hstre.korrekturspiegel.data.openrouter.OpenRouterApi
 import de.hstre.korrekturspiegel.data.vision.CloudVisionApi
 import de.hstre.korrekturspiegel.domain.model.OcrMode
+import de.hstre.korrekturspiegel.domain.correction.CorrectionEngine
 import de.hstre.korrekturspiegel.domain.ocr.OcrEngine
 import kotlinx.serialization.json.Json
 
@@ -67,6 +70,19 @@ class AppContainer(context: Context) {
     )
 
     val cloudVisionConnectionTester = CloudVisionConnectionTester(cloudVisionApi)
+
+    private val openRouterApi = OpenRouterApi(json = networkJson)
+
+    /**
+     * Korrektur ueber OpenRouter. Es wird ausschliesslich der bestaetigte Text
+     * gesendet, nie das Seitenbild.
+     */
+    val correctionEngine: CorrectionEngine = OpenRouterCorrectionEngine(
+        api = openRouterApi,
+        apiKeyProvider = { apiKeyStore.readKey(ApiKeyStore.OPEN_ROUTER) },
+        modelIdProvider = { settingsRepository.currentSettings().correctionModelId },
+        json = networkJson,
+    )
 
     val pdfWriter = KorrekturPdfWriter()
 

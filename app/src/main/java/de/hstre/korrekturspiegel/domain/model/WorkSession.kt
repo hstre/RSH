@@ -43,4 +43,16 @@ data class WorkSession(
      * darf ab Meilenstein 3 eine Korrektur angefordert werden.
      */
     val transcriptionConfirmed: Boolean = false,
-)
+    /** Korrekturvorschlaege je Zeile. Leer, solange keine Korrektur lief. */
+    val corrections: List<CorrectedLine> = emptyList(),
+    /** Tatsaechlich verwendetes Korrekturmodell, fuer die Ergebnisanzeige. */
+    val correctionModelId: String? = null,
+    /** Kosten des Korrekturaufrufs in US-Dollar, sofern gemeldet. */
+    val correctionCostUsd: Double? = null,
+) {
+    val hasCorrections: Boolean get() = corrections.isNotEmpty()
+
+    /** Korrigierte Texte je Zeilen-Id — die Form, die das Drucklayout braucht. */
+    fun correctionsByLineId(): Map<String, String> =
+        corrections.associate { it.lineId to it.correctedText }
+}

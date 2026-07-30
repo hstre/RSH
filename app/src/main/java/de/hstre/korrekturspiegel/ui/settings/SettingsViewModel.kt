@@ -22,6 +22,9 @@ data class SettingsUiState(
     val confidenceThreshold: Float = UncertaintyDetector.DEFAULT_CONFIDENCE_THRESHOLD,
     val ocrMode: OcrMode = OcrMode.LOCAL,
     val hasCloudKey: Boolean = false,
+    val hasOpenRouterKey: Boolean = false,
+    val correctionModelId: String = "",
+    val deleteAfterPrint: Boolean = false,
     val testingConnection: Boolean = false,
     val loaded: Boolean = false,
     val message: String? = null,
@@ -45,6 +48,8 @@ class SettingsViewModel(
                 _uiState.value = _uiState.value.copy(
                     confidenceThreshold = settings.ocrConfidenceThreshold,
                     ocrMode = settings.ocrMode,
+                    correctionModelId = settings.correctionModelId,
+                    deleteAfterPrint = settings.deleteAfterPrint,
                     loaded = true,
                 )
             }
@@ -52,6 +57,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             apiKeyStore.hasKey(ApiKeyStore.CLOUD_VISION).collect { present ->
                 _uiState.value = _uiState.value.copy(hasCloudKey = present)
+            }
+        }
+        viewModelScope.launch {
+            apiKeyStore.hasKey(ApiKeyStore.OPEN_ROUTER).collect { present ->
+                _uiState.value = _uiState.value.copy(hasOpenRouterKey = present)
             }
         }
     }
@@ -79,6 +89,43 @@ class SettingsViewModel(
                     message = "Für diesen Modus fehlt noch der API-Schlüssel.",
                 )
             }
+        }
+    }
+
+    fun onCorrectionModelChanged(value: String) {
+        viewModelScope.launch { settingsRepository.setCorrectionModelId(value) }
+    }
+
+    fun onDeleteAfterPrintChanged(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setDeleteAfterPrint(value) }
+    }
+
+    /** Speichert den OpenRouter-Schluessel verschluesselt. */
+    fun saveOpenRouterKey(value: String) {
+        viewModelScope.launch {
+            apiKeyStore.writeKey(ApiKeyStore.OPEN_ROUTER, value)
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(
+                        message = "OpenRouter-Schlüssel verschlüsselt gespeichert.",
+                        errorMessage = null,
+                    )
+                }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(
+                        errorMessage = error.message ?: "Der Schlüssel konnte nicht " +
+                            "gespeichert werden.",
+                    )
+                }
+        }
+    }
+
+    fun deleteOpenRouterKey() {
+        viewModelScope.launch {
+            apiKeyStore.deleteKey(ApiKeyStore.OPEN_ROUTER)
+            _uiState.value = _uiState.value.copy(
+                message = "OpenRouter-Schlüssel gelöscht.",
+                errorMessage = null,
+            )
         }
     }
 

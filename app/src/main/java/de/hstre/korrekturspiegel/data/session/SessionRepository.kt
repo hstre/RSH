@@ -3,6 +3,7 @@ package de.hstre.korrekturspiegel.data.session
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import de.hstre.korrekturspiegel.domain.model.CorrectedLine
 import de.hstre.korrekturspiegel.domain.model.ImageSource
 import de.hstre.korrekturspiegel.domain.model.OcrPage
 import de.hstre.korrekturspiegel.domain.model.WorkSession
@@ -119,11 +120,50 @@ class SessionRepository(
 
     /** Speichert das Transkriptionsergebnis einer OCR-Engine. */
     suspend fun updatePage(page: OcrPage, ocrEngineId: String): WorkSession? =
-        update { it.copy(page = page, ocrEngineId = ocrEngineId, transcriptionConfirmed = false) }
+        update {
+            it.copy(
+                page = page,
+                ocrEngineId = ocrEngineId,
+                transcriptionConfirmed = false,
+                corrections = emptyList(),
+                correctionModelId = null,
+                correctionCostUsd = null,
+            )
+        }
 
-    /** Speichert eine geaenderte Seite, ohne die Engine-Zuordnung zu beruehren. */
+    /**
+     * Speichert eine geaenderte Seite.
+     *
+     * Vorhandene Korrekturvorschlaege werden dabei verworfen: sie beziehen sich
+     * auf den vorherigen Text und waeren nach einer Aenderung falsch zugeordnet.
+     */
     suspend fun updatePage(page: OcrPage): WorkSession? =
-        update { it.copy(page = page) }
+        update {
+            it.copy(
+                page = page,
+                corrections = emptyList(),
+                correctionModelId = null,
+                correctionCostUsd = null,
+            )
+        }
+
+    /** Speichert das Korrekturergebnis. */
+    suspend fun updateCorrections(
+        corrections: List<CorrectedLine>,
+        modelId: String?,
+        costUsd: Double?,
+    ): WorkSession? = update {
+        it.copy(
+            corrections = corrections,
+            correctionModelId = modelId,
+            correctionCostUsd = costUsd,
+        )
+    }
+
+    /** Verwirft vorhandene Korrekturvorschlaege. */
+    suspend fun clearCorrections(): WorkSession? = update {
+        it.copy(corrections = emptyList(), correctionModelId = null, correctionCostUsd = null)
+    }
 
     /** Markiert die Transkription als vom Nutzer bestaetigt. */
     suspend fun setTranscriptionConfirmed(confirmed: Boolean): WorkSession? =

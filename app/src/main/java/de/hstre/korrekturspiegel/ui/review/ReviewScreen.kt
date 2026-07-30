@@ -40,6 +40,7 @@ const val TAG_OPEN_PRINT_PREVIEW = "review_open_print_preview"
 fun ReviewScreen(
     onBack: () -> Unit,
     onFinished: () -> Unit,
+    onOpenCorrection: () -> Unit,
     onOpenPrintPreview: () -> Unit,
     viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory),
 ) {
@@ -116,6 +117,7 @@ fun ReviewScreen(
                         confirmed = state.transcriptionConfirmed,
                         onConfirm = viewModel::confirmTranscription,
                         onFinished = onFinished,
+                        onOpenCorrection = onOpenCorrection,
                         onOpenPrintPreview = onOpenPrintPreview,
                     )
                 }
@@ -173,6 +175,7 @@ private fun ConfirmSection(
     confirmed: Boolean,
     onConfirm: () -> Unit,
     onFinished: () -> Unit,
+    onOpenCorrection: () -> Unit,
     onOpenPrintPreview: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -185,8 +188,8 @@ private fun ConfirmSection(
             Spacer(Modifier.height(6.dp))
             Text(
                 if (confirmed) {
-                    "Die Transkription ist bestätigt. Der Ausdruck kann erzeugt werden; " +
-                        "Korrekturvorschläge folgen in Meilenstein 3."
+                    "Die Transkription ist bestätigt. Jetzt können Korrekturvorschläge " +
+                        "angefordert oder der Ausdruck erzeugt werden."
                 } else {
                     "Nach der Prüfung die Transkription bestätigen. Erst danach darf " +
                         "später ein Korrekturvorschlag angefordert werden."
@@ -201,6 +204,14 @@ private fun ConfirmSection(
                     .fillMaxWidth()
                     .height(52.dp),
             ) { Text(if (confirmed) "Bestätigt" else "Transkription bestätigen") }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onOpenCorrection,
+                enabled = confirmed,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) { Text("Korrekturvorschläge") }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = onOpenPrintPreview,

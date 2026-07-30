@@ -9,7 +9,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.hstre.korrekturspiegel.data.pdf.KorrekturPdfWriter
+import de.hstre.korrekturspiegel.data.session.PageImageRepository
 import de.hstre.korrekturspiegel.data.session.SessionRepository
+import de.hstre.korrekturspiegel.data.settings.SettingsRepository
 import de.hstre.korrekturspiegel.domain.model.OcrPage
 import de.hstre.korrekturspiegel.ui.appContainer
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import kotlinx.coroutines.withContext
 
 data class PrintPreviewUiState(
     val page: OcrPage? = null,
+    val corrections: Map<String, String> = emptyMap(),
     val previewBitmap: Bitmap? = null,
     val lineCount: Int = 0,
     val overflowCount: Int = 0,
@@ -28,6 +31,13 @@ data class PrintPreviewUiState(
     val saving: Boolean = false,
     val message: String? = null,
     val errorMessage: String? = null,
+    /** True, wenn die Sitzung nach dem Speichern automatisch geloescht wurde. */
+    val sessionDeleted: Boolean = false,
+    /**
+     * Fusszeile des Ausdrucks. Liegt im Zustand, damit Vorschau, gespeicherte
+     * Datei und Ausdruck garantiert dieselbe verwenden.
+     */
+    val footerText: String = KorrekturPdfWriter.PLACEHOLDER_FOOTER,
 )
 
 /**
@@ -38,6 +48,8 @@ data class PrintPreviewUiState(
  */
 class PrintPreviewViewModel(
     private val sessionRepository: SessionRepository,
+    private val settingsRepository: SettingsRepository,
+    private val pageImageRepository: PageImageRepository,
     private val pdfWriter: KorrekturPdfWriter,
 ) : ViewModel() {
 
@@ -56,16 +68,17 @@ class PrintPreviewViewModel(
                 )
                 return@launch
             }
-            renderPreview(page)
+            renderPreview(page, session.correctionsByLineId())
         }
     }
 
-    private suspend fun renderPreview(page: OcrPage) {
+    private suspend fun renderPreview(page: OcrPage, corrections: Map<String, String>) {
         val result = withContext(Dispatchers.Default) {
             runCatching {
                 val layout = pdfWriter.layout(
                     page = page,
-                    footerText = KorrekturPdfWriter.PLACEHOLDER_FOOTER,
+                    corrections = corrections,
+                    footerText = footerFor(corrections),
                 )
                 layout to pdfWriter.renderPreview(layout)
             }
@@ -74,16 +87,20 @@ class PrintPreviewViewModel(
             .onSuccess { (layout, bitmap) ->
                 _uiState.value = PrintPreviewUiState(
                     page = page,
+                    corrections = corrections,
                     previewBitmap = bitmap,
                     lineCount = layout.bands.size,
                     overflowCount = layout.overflowCount,
                     loading = false,
+                    footerText = footerFor(corrections),
                 )
             }
             .onFailure { error ->
                 _uiState.value = PrintPreviewUiState(
                     page = page,
+                    corrections = corrections,
                     loading = false,
+                    footerText = footerFor(corrections),
                     errorMessage = "Die Vorschau konnte nicht erzeugt werden: " +
                         (error.message ?: "unbekannter Fehler"),
                 )
@@ -99,7 +116,8 @@ class PrintPreviewViewModel(
                 runCatching {
                     val layout = pdfWriter.layout(
                         page = page,
-                        footerText = KorrekturPdfWriter.PLACEHOLDER_FOOTER,
+                        corrections = _uiState.value.corrections,
+                        footerText = _uiState.value.footerText,
                     )
                     context.contentResolver.openOutputStream(target)?.use { stream ->
                         pdfWriter.writePdf(layout, stream)
@@ -108,7 +126,22 @@ class PrintPreviewViewModel(
             }
             _uiState.value = result.fold(
                 onSuccess = {
-                    _uiState.value.copy(saving = false, message = "PDF gespeichert.")
+                    // Optionales automatisches Aufraeumen (Abschnitt 13).
+                    val autoDelete = settingsRepository.currentSettings().deleteAfterPrint
+                    if (autoDelete) {
+                        pageImageRepository.release()
+                        sessionRepository.clearAllTemporaryData()
+                    }
+                    _uiState.value.copy(
+                        saving = false,
+                        message = if (autoDelete) {
+                            "PDF gespeichert. Die temporären Sitzungsdaten wurden " +
+                                "anschließend gelöscht."
+                        } else {
+                            "PDF gespeichert."
+                        },
+                        sessionDeleted = autoDelete,
+                    )
                 },
                 onFailure = { error ->
                     _uiState.value.copy(
@@ -120,6 +153,17 @@ class PrintPreviewViewModel(
             )
         }
     }
+
+    /**
+     * Ohne Korrekturen muss auf dem Papier stehen, dass die untere Zeile nur
+     * eine Kopie ist — sonst wirkt der Ausdruck wie eine geprüfte Korrektur.
+     */
+    private fun footerFor(corrections: Map<String, String>): String =
+        if (corrections.isEmpty()) {
+            KorrekturPdfWriter.PLACEHOLDER_FOOTER
+        } else {
+            KorrekturPdfWriter.CORRECTION_FOOTER
+        }
 
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(message = null, errorMessage = null)
@@ -134,6 +178,8 @@ class PrintPreviewViewModel(
                 val container = appContainer
                 PrintPreviewViewModel(
                     sessionRepository = container.sessionRepository,
+                    settingsRepository = container.settingsRepository,
+                    pageImageRepository = container.pageImageRepository,
                     pdfWriter = container.pdfWriter,
                 )
             }

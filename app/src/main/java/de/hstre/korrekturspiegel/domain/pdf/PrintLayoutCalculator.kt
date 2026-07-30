@@ -3,6 +3,7 @@ package de.hstre.korrekturspiegel.domain.pdf
 import de.hstre.korrekturspiegel.domain.model.OcrLine
 import de.hstre.korrekturspiegel.domain.model.OcrPage
 import de.hstre.korrekturspiegel.domain.ocr.LineOrdering
+import de.hstre.korrekturspiegel.util.DiffCalculator
 
 /**
  * Misst die Breite eines Textes bei einer gegebenen Schriftgroesse.
@@ -183,8 +184,14 @@ object PrintLayoutCalculator {
                 fontSizePt = fontSizePt,
                 role = TextRole.CORRECTION,
                 baseColor = PrintColor.TEXT,
-                // Rote Spannen kommen mit dem Diff aus Meilenstein 3 dazu.
-                spans = emptyList(),
+                // Der Unterschied wird lokal berechnet, nicht aus Modellangaben
+                // uebernommen (Abschnitt 11 der Spezifikation).
+                spans = if (isPlaceholder) {
+                    emptyList()
+                } else {
+                    DiffCalculator.diff(transcriptionText, correctionText).insertedSpans
+                        .map { ColoredSpan(it.start, it.end, PrintColor.CORRECTION) }
+                },
             ),
             correctionIsPlaceholder = isPlaceholder,
             overflow = overflow,
