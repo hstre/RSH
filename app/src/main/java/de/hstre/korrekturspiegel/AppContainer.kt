@@ -1,10 +1,15 @@
 package de.hstre.korrekturspiegel
 
 import android.content.Context
+import de.hstre.korrekturspiegel.data.ocr.CloudVisionConnectionTester
+import de.hstre.korrekturspiegel.data.ocr.CloudVisionOcrEngine
 import de.hstre.korrekturspiegel.data.ocr.LocalMlKitOcrEngine
+import de.hstre.korrekturspiegel.data.security.ApiKeyStore
 import de.hstre.korrekturspiegel.data.session.PageImageRepository
 import de.hstre.korrekturspiegel.data.session.SessionRepository
 import de.hstre.korrekturspiegel.data.settings.SettingsRepository
+import de.hstre.korrekturspiegel.data.vision.CloudVisionApi
+import de.hstre.korrekturspiegel.domain.model.OcrMode
 import de.hstre.korrekturspiegel.domain.ocr.OcrEngine
 import kotlinx.serialization.json.Json
 
@@ -23,14 +28,22 @@ class AppContainer(context: Context) {
         encodeDefaults = true
     }
 
+    /** Netzwerk-JSON: Google sendet Felder, die uns nicht interessieren. */
+    private val networkJson: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
+
     val settingsRepository = SettingsRepository(appContext)
+
+    val apiKeyStore = ApiKeyStore(appContext)
 
     val pageImageRepository = PageImageRepository()
 
     val sessionRepository = SessionRepository(appContext, json)
 
     /**
-     * Die lokale Engine teilt sich das zwischengespeicherte Seitenbild mit der
+     * Die Engines teilen sich das zwischengespeicherte Seitenbild mit der
      * Oberflaeche. Nur so beziehen sich Zeilenkoordinaten und Zeilenausschnitte
      * auf exakt dasselbe Bild.
      */
@@ -40,4 +53,23 @@ class AppContainer(context: Context) {
             settingsRepository.currentSettings().ocrConfidenceThreshold
         },
     )
+
+    private val cloudVisionApi = CloudVisionApi(json = networkJson)
+
+    val cloudVisionOcrEngine: OcrEngine = CloudVisionOcrEngine(
+        api = cloudVisionApi,
+        apiKeyProvider = { apiKeyStore.readKey(ApiKeyStore.CLOUD_VISION) },
+        bitmapLoader = { file -> pageImageRepository.load(file) },
+        confidenceThresholdProvider = {
+            settingsRepository.currentSettings().ocrConfidenceThreshold
+        },
+    )
+
+    val cloudVisionConnectionTester = CloudVisionConnectionTester(cloudVisionApi)
+
+    /** Liefert die Engine zum eingestellten Modus. */
+    fun engineFor(mode: OcrMode): OcrEngine = when (mode) {
+        OcrMode.LOCAL -> localOcrEngine
+        OcrMode.CLOUD_VISION -> cloudVisionOcrEngine
+    }
 }

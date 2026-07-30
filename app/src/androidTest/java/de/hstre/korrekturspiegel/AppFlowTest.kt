@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.hstre.korrekturspiegel.ui.KorrekturspiegelNavHost
+import de.hstre.korrekturspiegel.ui.settings.TAG_CLOUD_KEY_FIELD
 import de.hstre.korrekturspiegel.ui.settings.TAG_CONFIDENCE_SLIDER
 import de.hstre.korrekturspiegel.ui.theme.KorrekturspiegelTheme
 import org.junit.Rule
@@ -65,7 +66,7 @@ class AppFlowTest {
 
         composeRule.onNodeWithTag(TAG_CONFIDENCE_SLIDER).assertIsDisplayed()
         composeRule.onNodeWithText("Standard (75 %)").performClick()
-        composeRule.onNodeWithText("Schwelle für unsichere Erkennung: 75 %").assertIsDisplayed()
+        composeRule.onNodeWithText("Schwelle: 75 %").assertIsDisplayed()
     }
 
     @Test
@@ -76,6 +77,18 @@ class AppFlowTest {
 
         composeRule.onNodeWithText("Alle temporären Daten löschen?").assertIsDisplayed()
         composeRule.onNodeWithText("Abbrechen").performClick()
+    }
+
+    @Test
+    fun cloudVisionIstNichtDerStandardUndOhneSchluesselKenntlich() {
+        startApp()
+
+        composeRule.onNodeWithText("Einstellungen").performClick()
+
+        // Standard ist die lokale Erkennung; das Schluesselfeld ist vorhanden,
+        // aber es ist kein Schluessel hinterlegt.
+        composeRule.onNodeWithText("Kein Schlüssel hinterlegt.").assertIsDisplayed()
+        composeRule.onNodeWithTag(TAG_CLOUD_KEY_FIELD).assertIsDisplayed()
     }
 
     @Test

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -208,13 +209,31 @@ fun ScanScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    "Die Erkennung läuft vollständig auf diesem Gerät. Es werden keine " +
-                        "Daten übertragen. Das Modell ist auf gedruckten Text trainiert; " +
-                        "verbundene Handschrift wird häufig nur teilweise erkannt.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (state.ocrMode.transfersImage) {
+                    MessageCard(
+                        title = "Modus: ${state.ocrMode.label}",
+                        body = "Diese Funktion überträgt das Seitenbild an Google " +
+                            "(Cloud Vision, EU-Endpunkt). Sie erkennt Handschrift " +
+                            "deutlich besser als die lokale Erkennung und liefert " +
+                            "Sicherheitswerte je Wort." +
+                            if (state.hasCloudKey) {
+                                ""
+                            } else {
+                                " Es ist noch kein Schlüssel hinterlegt — bitte in den " +
+                                    "Einstellungen eintragen."
+                            },
+                        isError = !state.hasCloudKey,
+                    )
+                } else {
+                    Text(
+                        "Modus: ${state.ocrMode.label}. Die Erkennung läuft vollständig " +
+                            "auf diesem Gerät, es wird nichts übertragen. Das Modell ist " +
+                            "auf gedruckten Text trainiert; verbundene Handschrift wird " +
+                            "häufig nur teilweise erkannt.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 if (state.runningOcr) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -229,7 +248,15 @@ fun ScanScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
-                    ) { Text("Texterkennung starten") }
+                    ) {
+                        Text(
+                            if (state.ocrMode.transfersImage) {
+                                "Texterkennung starten (überträgt das Bild)"
+                            } else {
+                                "Texterkennung starten"
+                            },
+                        )
+                    }
                 }
 
                 if (state.hasExistingTranscription) {
@@ -252,6 +279,31 @@ fun ScanScreen(
                 ) { Text("Diese Seite verwerfen") }
             }
         }
+    }
+
+    if (state.showTransferConfirmation) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissTransferConfirmation,
+            title = { Text("Bild an Google übertragen?") },
+            text = {
+                Text(
+                    "Das gescannte Seitenbild wird zur Texterkennung an die Cloud Vision " +
+                        "API von Google gesendet (EU-Endpunkt: Speicherung und " +
+                        "Verarbeitung ausschließlich in der EU).\n\n" +
+                        "Die Seite sollte anonymisiert sein — kein Name, keine Klasse.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.confirmTransferAndRun(onOcrFinished) },
+                ) { Text("Übertragen und erkennen") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissTransferConfirmation) {
+                    Text("Abbrechen")
+                }
+            },
+        )
     }
 }
 

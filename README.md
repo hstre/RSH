@@ -13,19 +13,24 @@ Package: `de.hstre.korrekturspiegel`
 
 ## Stand der Umsetzung
 
-Umgesetzt sind **Meilenstein 0** (Projektgrundlage) und **Meilenstein 1**
-(Scan und lokale OCR).
+Umgesetzt sind **Meilenstein 0** (Projektgrundlage), **Meilenstein 1**
+(Scan und lokale OCR) und — gegenüber dem ursprünglichen Plan vorgezogen — die
+**Cloud-Vision-Erkennung** als zweite, optionale OCR-Engine.
 
 | Meilenstein | Inhalt | Stand |
 |---|---|---|
 | 0 | Projekt, Compose-Navigation, Startseite, Einstellungen, Debug-APK, README | fertig |
 | 1 | Scan/Import, lokale OCR, Zeilenpositionen, blaue Unsicherheiten, Zeilenbearbeitung, temporäre Sitzung | fertig |
+| 4′ | Cloud-Vision-OCR als zweite Engine, verschlüsselter API-Key, EU-Endpunkt | fertig |
 | 2 | Positionsgleiche PDF-Ausgabe, Druckvorschau, Android-Druckdialog | **nicht begonnen** |
-| 3 | OpenRouter-Korrektur, verschlüsselter API-Key, roter Diff | **nicht begonnen** |
-| 4 | OpenRouter-OCR, Vergleich mit lokaler OCR, Zeilenzuordnung | **nicht begonnen** |
+| 3 | OpenRouter-Korrektur, roter Diff | **nicht begonnen** |
 | 5 | Praxistest | **nicht begonnen** |
 
-Was in der App **nicht** vorhanden ist: PDF, Drucken, OpenRouter, API-Key-Feld,
+Meilenstein 4 war ursprünglich als OpenRouter-Vision-OCR geplant. Er wurde
+durch **Google Cloud Vision** ersetzt und vorgezogen — Begründung im Abschnitt
+„Warum Cloud Vision statt eines Sprachmodells".
+
+Was in der App **nicht** vorhanden ist: PDF, Drucken, OpenRouter,
 Korrekturvorschläge, roter Diff, mehrseitige Arbeiten. Es gibt dafür auch keine
 Platzhalter-Schaltflächen, die etwas anderes vortäuschen.
 
@@ -36,8 +41,11 @@ Platzhalter-Schaltflächen, die etwas anderes vortäuschen.
 1. **Neue Arbeit** — eine Seite über den ML Kit Document Scanner erfassen oder
    über das Storage Access Framework aus der Galerie importieren.
 2. **Scan kontrollieren** — Vorschau mit Quelle und Pixelmaßen.
-3. **Lokale Texterkennung** — ML Kit Text Recognition V2 (lateinische Schrift),
-   vollständig auf dem Gerät.
+3. **Texterkennung** in einem von zwei Modi (umschaltbar in den Einstellungen):
+   - **Lokal (ML Kit)** — Standard, offline, ohne Konto.
+   - **Cloud Vision** — überträgt das Seitenbild an Google (EU-Endpunkt),
+     erkennt Handschrift deutlich besser und liefert Sicherheitswerte je Wort.
+     Vor jeder Übertragung wird ausdrücklich nachgefragt.
 4. **Transkription prüfen** — je Zeile eine Karte mit
    - Bildausschnitt der handschriftlichen Zeile,
    - erkanntem Text, unsichere Stellen **blau**,
@@ -152,18 +160,100 @@ Konkret zu erwarten:
 - **Nur lateinische Schrift.** Umlaute und ß funktionieren; andere Schriftsysteme
   sind nicht eingebunden.
 - **Genau eine Seite** pro Sitzung.
-- Kein Vergleich zweier Engines und keine Selbstmeldung eines Modells als
-  unsicher — das sind Quellen von Unsicherheit aus Abschnitt 6.3 der
-  Spezifikation, die erst mit Meilenstein 4 dazukommen.
+- Kein automatischer Vergleich zweier Engines — die Quelle „zwei Engines liefern
+  Unterschiedliches" aus Abschnitt 6.3 ist noch nicht umgesetzt. Umschalten und
+  von Hand vergleichen ist möglich.
 
 Praktische Konsequenz: die lokale OCR liefert zuverlässig die **Zeilenpositionen**
-und einen **Rohentwurf** des Textes. Die Textgenauigkeit bei echter Handschrift
-muss durch die manuelle Nachbearbeitung hergestellt werden. Die spätere
-OpenRouter-OCR (Meilenstein 4) ist genau für diese Lücke vorgesehen.
+und einen **Rohentwurf** des Textes. Für echte Handschrift ist der
+Cloud-Vision-Modus gedacht — er schließt genau diese Lücke.
 
 Der Dokumentenscanner selbst benötigt aktuelle Google Play services. Fehlt er auf
 dem Gerät, meldet die App das verständlich und der Galerie-Import bleibt nutzbar.
 Eine eigene Kameraaufnahme über CameraX ist noch nicht umgesetzt.
+
+---
+
+## Cloud-Vision-Erkennung einrichten
+
+Optionaler zweiter Erkennungsmodus. Die lokale Erkennung bleibt Standard; ohne
+hinterlegten Schlüssel stellt die App keine Verbindung her.
+
+### Einmalig bei Google
+
+1. Google-Cloud-Projekt anlegen.
+2. **Cloud Vision API** aktivieren.
+3. **Abrechnungskonto hinterlegen** — auch für das Freikontingent Pflicht.
+4. API-Schlüssel erzeugen und ihn einschränken:
+   - **API-Beschränkung** auf die Cloud Vision API,
+   - **Kontingentlimit** setzen. Ein Schlüssel in einer App lässt sich
+     grundsätzlich auslesen; ein Limit begrenzt den Schaden, falls das passiert.
+     Google empfiehlt für mobile Apps eigentlich einen zwischengeschalteten
+     Server — den schließt Abschnitt 3 der Spezifikation („kein Backend“) aus,
+     deshalb ist dieser Restrisiko-Punkt bewusst in Kauf genommen.
+5. Schlüssel in der App unter *Einstellungen → Cloud Vision* eintragen und
+   „Verbindung testen“ drücken (kostet eine Einheit, überträgt kein
+   Schülermaterial).
+
+### Kosten
+
+**1000 Einheiten je Feature und Monat sind frei**, und das Kontingent erneuert
+sich monatlich. Eine Seite ist eine Einheit. Eine Klasse mit 30 Schülern à 2
+Seiten sind 60 Seiten — also rund 16 Klassensätze im Monat, kostenlos. Darüber
+hinaus 1,50 $ je 1000 Seiten, also 0,15 Cent pro Seite.
+
+### Datenspeicherort
+
+Fest verdrahtet auf den **EU-Endpunkt** `eu-vision.googleapis.com`; Google
+speichert und verarbeitet die Daten dann ausschließlich in der EU. Das ist
+**bewusst keine Einstellung** — eine versehentlich auf die globale Adresse
+gestellte Option wäre ein Datenschutzunfall.
+
+### Schlüsselablage
+
+Umsetzung von Abschnitt 8.2 der Spezifikation:
+
+1. AES-256-Schlüssel im **Android Keystore** (nicht exportierbar),
+2. API-Schlüssel damit per **AES-GCM** verschlüsselt,
+3. nur Geheimtext und IV im privaten App-Speicher,
+4. Entschlüsselung erst unmittelbar vor dem HTTP-Aufruf.
+
+Der Schlüssel geht als Header `X-Goog-Api-Key` mit, **nicht** als
+Abfrageparameter — ein Schlüssel in der URL landet sonst in Ausnahmetexten,
+Protokollen und Zwischenspeichern. Er steht nicht im Quelltext, nicht in
+BuildConfig, wird nicht protokolliert und erscheint in keiner Fehlermeldung
+(dafür gibt es einen Test).
+
+---
+
+## Warum Cloud Vision statt eines Sprachmodells
+
+Meilenstein 4 war ursprünglich als OpenRouter-Vision-OCR geplant. Cloud Vision
+gewinnt für diese App aus drei Gründen:
+
+1. **Es liefert Koordinaten mit.** Ein Sprachmodell gibt nur geordneten Text
+   zurück; Abschnitt 9 sah deshalb einen eigenen Bildschirm „Zeilenzuordnung
+   prüfen“ vor. Cloud Vision liefert Wort- und Zeichenboxen selbst — dieser
+   Bildschirm entfällt ersatzlos.
+2. **Es liefert Konfidenzwerte je Wort.** Damit wirkt der Schwellenwert-Regler
+   und die blaue Markierung zum ersten Mal überhaupt — genau die Lücke, die bei
+   der lokalen Erkennung offen bleibt.
+3. **Es korrigiert nicht still.** Ein Sprachmodell ist darauf trainiert,
+   flüssigen, korrekten Text zu erzeugen; gezeigt man ihm „Ich wahr gestern“,
+   ist seine stärkste Neigung, „war“ zu schreiben. Die Systemanweisung aus
+   Abschnitt 9 arbeitet dagegen an — als weiche Bitte, nicht als Garantie.
+   Cloud Vision ist ein Transkriptionsmodell und kennt den Begriff „richtig“
+   gar nicht. Für eine App, deren ganzer Zweck das Erhalten der Schülerfehler
+   ist (Grundsatz 2.1), ist das der entscheidende Punkt: ein stilles Glätten von
+   „wahr“ zu „war“ zerstört unsichtbar genau die Information, die die Lehrkraft
+   braucht.
+
+Zeilenbildung: Cloud Vision kennt **keine Zeilenebene** (Seite → Block → Absatz
+→ Wort → Zeichen). Sichtbare Umbrüche stecken in `property.detectedBreak` des
+letzten Zeichens eines Wortes. `CloudVisionMapper` rekonstruiert die Zeilen
+daraus. Ein `HYPHEN` bedeutet einen sichtbaren Trennstrich, den Google im Text
+weglässt — er wird wieder eingefügt, weil die Transkription buchstabengetreu
+sein muss.
 
 ---
 
@@ -178,9 +268,12 @@ Was die App selbst tut:
   Gerätewechsel-Transfer für alle Bereiche ausschließen.
 - Keine Schülernamen, keine Gesichtserkennung, keine eigene Telemetrie, keine
   Werbung, keine Analytics-SDKs, keine Crash-Uploads.
-- Die App deklariert selbst **keine** Berechtigung. Der Dokumentenscanner läuft
-  in Google Play services (deshalb keine CAMERA-Berechtigung), der Import nutzt
-  das Storage Access Framework.
+- Die App deklariert genau **eine** Berechtigung: `INTERNET`, ausschließlich für
+  den optionalen Cloud-Vision-Modus. Keine CAMERA-Berechtigung (der
+  Dokumentenscanner läuft in Google Play services), keine Medien-Berechtigung
+  (der Import nutzt das Storage Access Framework).
+- Im lokalen Modus verlässt nichts das Gerät. Im Cloud-Vision-Modus das
+  Seitenbild, und nur nach ausdrücklicher Bestätigung im Dialog.
 - Beim Start werden liegengebliebene Bilder älterer Sitzungen (> 24 h) entfernt.
 - „Alle temporären Daten löschen“ räumt Sitzung, Bild und den App-Cache.
 
@@ -188,18 +281,18 @@ Was **nicht** in der Hand dieser App liegt und von Abschnitt 13 der
 Spezifikation abweicht:
 
 > Die verwendeten ML-Kit-Bibliotheken von Google übertragen eigene Nutzungs- und
-> Leistungsmetriken an Google. Deshalb enthält das zusammengeführte Manifest
-> `android.permission.INTERNET` und `android.permission.ACCESS_NETWORK_STATE`,
-> eingebracht über `com.google.android.datatransport:transport-backend-cct` in
-> der ML-Kit-Abhängigkeitskette. Google nennt in den ML-Kit-Nutzungsbedingungen
+> Leistungsmetriken an Google — unabhängig vom gewählten Erkennungsmodus.
+> Deshalb enthält das zusammengeführte Manifest zusätzlich
+> `android.permission.ACCESS_NETWORK_STATE`, eingebracht über
+> `com.google.android.datatransport:transport-backend-cct` in der
+> ML-Kit-Abhängigkeitskette. Google nennt in den ML-Kit-Nutzungsbedingungen
 > keinen Abschalter dafür. Betroffen sind Angaben zur Nutzung der Schnittstelle,
-> nicht der erkannte Schülertext. Der Programmcode dieser App stellt keine
-> Netzverbindung her.
+> nicht der erkannte Schülertext.
 
 Dieser Punkt steht auch in der App unter *Einstellungen → Was das Gerät verlässt*,
 damit die Aussage gegenüber der Lehrkraft nicht schöner ist als die Wirklichkeit.
-Wer das ausschließen muss, kann das Gerät für die Korrektur in den Flugmodus
-setzen: die lokale Erkennung braucht kein Netz.
+Wer die ML-Kit-Metrik ausschließen muss, kann das Gerät für die Korrektur in den
+Flugmodus setzen: die lokale Erkennung braucht kein Netz.
 
 ---
 
@@ -230,15 +323,18 @@ app/src/main/java/de/hstre/korrekturspiegel/
                 OcrElementSpans, LineEditor
   data/
     scanner/    DocumentScanner (ML Kit Document Scanner)
-    ocr/        LocalMlKitOcrEngine, FakeOcrEngine (mit SampleOcrPages),
+    ocr/        LocalMlKitOcrEngine, CloudVisionOcrEngine,
+                CloudVisionConnectionTester, FakeOcrEngine (mit SampleOcrPages),
                 SampleStudentText, DemoPageRenderer
+    vision/     CloudVisionApi (OkHttp), CloudVisionDtos, CloudVisionMapper
+    security/   ApiKeyStore, CryptoEnvelope, SecretKeyProvider
     session/    SessionRepository, PageImageRepository
     settings/   SettingsRepository (DataStore)
   util/         CoordinateMapper, ImageUtils, CacheCleaner
 ```
 
 Noch nicht vorhanden, weil zu späteren Meilensteinen gehörend:
-`domain/correction/`, `domain/pdf/`, `data/openrouter/`, `data/security/`.
+`domain/correction/`, `domain/pdf/`, `data/openrouter/`.
 
 ### OCR-Schnittstelle
 
@@ -252,10 +348,18 @@ interface OcrEngine {
 ```
 
 `OcrInputImage` verweist auf eine Datei, nicht auf ein `Bitmap`. So bleibt die
-Domänenschicht frei vom Android-Framework und in JVM-Tests prüfbar. Die lokale
-Engine bekommt einen `bitmapLoader` injiziert und benutzt damit dasselbe
+Domänenschicht frei vom Android-Framework und in JVM-Tests prüfbar. Beide
+Engines bekommen einen `bitmapLoader` injiziert und benutzen damit dasselbe
 zwischengespeicherte Bild wie die Oberfläche — nur so beziehen sich
 OCR-Koordinaten und Zeilenausschnitte auf exakt dasselbe Bild.
+
+Zwei Implementierungen: `LocalMlKitOcrEngine` (Standard) und
+`CloudVisionOcrEngine`. `AppContainer.engineFor(mode)` wählt anhand der
+Einstellung aus. Wichtig beim Cloud-Modus: für die Übertragung wird eine
+verkleinerte Kopie erzeugt (lange Kante 3000 px, nur im Arbeitsspeicher, nichts
+auf der Platte). Cloud Vision liefert Koordinaten **des gesendeten Bildes** —
+`CloudVisionMapper` bekommt deshalb dessen Maße übergeben, nicht die des
+Originals.
 
 ### Koordinaten
 
@@ -284,7 +388,9 @@ Zeilen nicht zu einem einzigen Band aufsummieren.
 2. Elemente ohne erkannten Text,
 3. ungewöhnliche Zeichen, die in deutschem Schülertext nicht vorkommen.
 
-Ein **fehlender** Konfidenzwert gilt ausdrücklich nicht als Fehler.
+Ein **fehlender** Konfidenzwert gilt ausdrücklich nicht als Fehler. Beide
+Engines speisen ihre Wortspannen in denselben `UncertaintyDetector` — im
+Cloud-Modus greift Regel 1 tatsächlich, im lokalen Modus meist nicht.
 
 ### Farben
 
@@ -298,7 +404,8 @@ hellgrau = Hilfsangaben.
 
 ### Unit-Tests (`./gradlew test`)
 
-73 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR.
+109 Tests, alle grün. Ohne Gerät, ohne Netz, ohne echte OCR und **ohne einen
+einzigen Aufruf an Google**.
 
 | Testklasse | Prüft |
 |---|---|
@@ -311,12 +418,16 @@ hellgrau = Hilfsangaben.
 | `SessionSerializationTest` | Sitzung speichern/lesen, unbekannte Felder |
 | `FakeOcrEngineTest` | Attrappe, buchstabengetreue Beispieldaten, Boxen im Bild |
 | `CacheCleanerTest` | Löschen temporärer Daten, Altersgrenze, Rekursion |
+| `CloudVisionMapperTest` | Zeilenbildung aus `detectedBreak`, Trennstrich am Zeilenende, Wortkonfidenzen → blaue Markierung, fehlende Nullkoordinaten, Fehlerantworten, Leserichtung |
+| `CloudVisionApiTest` | Schlüssel als Header statt in der URL, Anfrageformat, HTTP-Fehler → verständliche Meldung, genau ein Wiederholungsversuch, kein Schlüssel in Fehlertexten |
+| `CryptoEnvelopeTest` | Ver-/Entschlüsselung, zufälliger IV, falscher Schlüssel, erkannte Manipulation, verkürzte Anzeigeform |
 
 ### Gerätetests (`./gradlew connectedDebugAndroidTest`)
 
 `AppFlowTest` (Startbildschirm, Scan-Einstiege, Einstellungen, Löschabfrage,
-Navigation) und `LineReviewCardTest` (Zeile bearbeiten, abbrechen, an der
-Cursorposition teilen, Zeilenoperationen, leere Zeile).
+Navigation, Cloud Vision ist nicht Standard) und `LineReviewCardTest` (Zeile
+bearbeiten, abbrechen, an der Cursorposition teilen, Zeilenoperationen, leere
+Zeile).
 
 **Diese Tests sind geschrieben und übersetzen fehlerfrei
 (`./gradlew assembleDebugAndroidTest`), wurden aber nicht ausgeführt**, weil in
@@ -335,8 +446,14 @@ angewandt wird. Es werden keine Erkennungsergebnisse vorgetäuscht. Einschränku
 die Demo-Seite ist gedruckt, nicht handschriftlich — sie zeigt den Ablauf und die
 Positionstreue, nicht die Erkennungsqualität bei Handschrift.
 
-Es finden in den automatisierten Tests keine OpenRouter-Aufrufe statt; OpenRouter
-ist noch überhaupt nicht eingebunden.
+Die HTTP-Schicht wird gegen einen lokalen `MockWebServer` geprüft, nie gegen
+Google. Echte Cloud-Vision-Aufrufe kosten Kontingent und wären nicht
+reproduzierbar; Abschnitt 16 der Spezifikation schließt sie in automatisierten
+Tests aus. OpenRouter ist noch überhaupt nicht eingebunden.
+
+Nicht durch Tests abgedeckt und nur auf dem Gerät prüfbar: der Android Keystore
+(`AndroidKeystoreSecretKeyProvider`) und der echte Cloud-Vision-Aufruf samt
+Authentifizierung.
 
 ---
 
@@ -361,6 +478,7 @@ Vor dem Einbau gegen die Repositories `dl.google.com/dl/android/maven2` und
 | Coroutines | 1.11.0 |
 | ML Kit Text Recognition | 16.0.1 |
 | ML Kit Document Scanner | 16.0.0 |
+| OkHttp / MockWebServer | 5.4.0 |
 
 Kompatibilität mit `minSdk 26`: alle ML-Kit- und AndroidX-Bibliotheken setzen
 `minSdk 21` oder niedriger.
@@ -375,8 +493,21 @@ Compose und Serialization werden weiterhin angewandt.
 ## Bekannte Einschränkungen (Zusammenfassung)
 
 - Lokale Handschrifterkennung nur begrenzt brauchbar — siehe eigener Abschnitt.
+  Für echte Handschrift ist der Cloud-Vision-Modus gedacht.
 - Keine Konfidenzwerte vom gebündelten Latin-Modell; der Schwellenwert greift
-  dadurch bei der lokalen Erkennung meist nicht.
+  dadurch bei der lokalen Erkennung meist nicht. Im Cloud-Modus greift er.
+- **Der Cloud-Vision-Aufruf ist nicht auf echter Hardware erprobt.** Ob
+  `images:annotate` am EU-Endpunkt einen einfachen API-Schlüssel akzeptiert oder
+  ein OAuth-Token verlangt, geht aus Googles Einrichtungsdoku nicht eindeutig
+  hervor — die projektbezogene URI-Form des EU-Endpunkts deutet auf OAuth hin.
+  Falls der Schlüssel abgelehnt wird, zeigt die App den HTTP-Code an; dann ist
+  auf OAuth umzustellen. Die Ablage des Geheimnisses bleibt davon unberührt.
+- Ein API-Schlüssel in einer App lässt sich grundsätzlich auslesen. Google
+  empfiehlt dafür einen zwischengeschalteten Server; Abschnitt 3 der
+  Spezifikation schließt ein Backend aus. Gegenmittel: Schlüssel auf die Vision
+  API einschränken und ein Kontingentlimit setzen.
+- Der Android Keystore ist nur auf dem Gerät prüfbar; die Unit-Tests decken die
+  Krypto-Logik ab, nicht die Keystore-Anbindung.
 - Genau eine Seite pro Sitzung, genau eine Sitzung zur Zeit.
 - Kein CameraX-Fallback; ohne Dokumentenscanner bleibt der Galerie-Import.
 - „Zeile teilen“ teilt die Begrenzungsbox waagerecht (obere/untere Hälfte). Das

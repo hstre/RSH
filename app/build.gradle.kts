@@ -21,7 +21,6 @@ android {
         versionName = "0.1.0-m1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resourceConfigurations += listOf("de", "en")
     }
 
     buildTypes {
@@ -40,6 +39,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        localeFilters += listOf("de", "en")
     }
 
     buildFeatures {
@@ -90,6 +93,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.kotlinx.serialization.json)
 
+    // Nur fuer die Cloud-Vision-Engine; HTTPS, feste Zeitlimits, abbrechbar.
+    implementation(libs.okhttp)
+
     // Lokale OCR (gebuendeltes Latin-Modell, funktioniert offline).
     implementation(libs.mlkit.text.recognition)
     // Dokumentenscanner laeuft in Google Play services, benoetigt keine CAMERA-Permission.
@@ -97,6 +103,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // HTTP-Schicht wird gegen einen lokalen Testserver geprueft, nie gegen Google.
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)

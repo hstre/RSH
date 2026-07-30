@@ -7,9 +7,11 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import de.hstre.korrekturspiegel.domain.model.NormalizedRect
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.Base64
 
 /**
  * Bildaufbereitung fuer Scan, OCR und Zeilenausschnitte.
@@ -109,6 +111,60 @@ object ImageUtils {
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
             out.flush()
         }
+    }
+
+    /**
+     * Lange Kante der Kopie, die an Cloud Vision gesendet wird.
+     *
+     * Bei A4 entspricht das rund 260 dpi — genug, damit Kommata und
+     * Oberlaengen erhalten bleiben, und weit unter der Groessenbegrenzung der
+     * Schnittstelle. Das Original bleibt unangetastet; die verkleinerte Kopie
+     * entsteht nur im Arbeitsspeicher und wird nicht auf die Platte
+     * geschrieben, es gibt also auch nichts nachzuraeumen.
+     */
+    const val MAX_UPLOAD_EDGE_PX = 3000
+
+    const val UPLOAD_JPEG_QUALITY = 90
+
+    /** Ergebnis von [encodeForUpload]: Base64-JPEG samt tatsaechlich gesendeter Masse. */
+    data class UploadImage(
+        val base64: String,
+        val width: Int,
+        val height: Int,
+    )
+
+    /**
+     * Erzeugt eine verkleinerte JPEG-Kopie als Base64.
+     *
+     * Die zurueckgegebenen Masse sind massgeblich fuer die Auswertung der
+     * Antwort: Cloud Vision liefert Pixelkoordinaten des **gesendeten** Bildes,
+     * nicht des Originals.
+     */
+    fun encodeForUpload(
+        source: Bitmap,
+        maxEdge: Int = MAX_UPLOAD_EDGE_PX,
+        quality: Int = UPLOAD_JPEG_QUALITY,
+    ): UploadImage {
+        val longestEdge = maxOf(source.width, source.height)
+        val scaled = if (longestEdge <= maxEdge) {
+            source
+        } else {
+            val factor = maxEdge.toFloat() / longestEdge
+            Bitmap.createScaledBitmap(
+                source,
+                (source.width * factor).toInt().coerceAtLeast(1),
+                (source.height * factor).toInt().coerceAtLeast(1),
+                true,
+            )
+        }
+
+        val stream = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+        val encoded = Base64.getEncoder().encodeToString(stream.toByteArray())
+        val result = UploadImage(base64 = encoded, width = scaled.width, height = scaled.height)
+
+        if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+        return result
     }
 
     /** Dekodiert das gespeicherte Arbeitsbild ohne weitere Skalierung. */

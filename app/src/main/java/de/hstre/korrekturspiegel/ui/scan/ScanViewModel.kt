@@ -7,12 +7,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import de.hstre.korrekturspiegel.AppContainer
 import de.hstre.korrekturspiegel.data.ocr.DemoPageRenderer
+import de.hstre.korrekturspiegel.data.security.ApiKeyStore
 import de.hstre.korrekturspiegel.data.session.PageImageRepository
 import de.hstre.korrekturspiegel.data.session.SessionRepository
+import de.hstre.korrekturspiegel.data.settings.SettingsRepository
 import de.hstre.korrekturspiegel.domain.model.ImageSource
+import de.hstre.korrekturspiegel.domain.model.OcrMode
 import de.hstre.korrekturspiegel.domain.model.WorkSession
-import de.hstre.korrekturspiegel.domain.ocr.OcrEngine
 import de.hstre.korrekturspiegel.domain.ocr.OcrInputImage
 import de.hstre.korrekturspiegel.ui.appContainer
 import kotlinx.coroutines.Job
@@ -30,16 +33,27 @@ data class ScanUiState(
     val infoMessage: String? = null,
     /** True, wenn der Dokumentenscanner auf diesem Geraet nicht startbar war. */
     val scannerUnavailable: Boolean = false,
+    /** Eingestellter Erkennungsmodus. */
+    val ocrMode: OcrMode = OcrMode.LOCAL,
+    /** True, wenn fuer den Cloud-Modus ein Schluessel hinterlegt ist. */
+    val hasCloudKey: Boolean = false,
+    /** Steuert die Rueckfrage vor einer Uebertragung an Google. */
+    val showTransferConfirmation: Boolean = false,
 ) {
     val hasImage: Boolean get() = session != null && pageBitmap != null
     val busy: Boolean get() = loadingImage || runningOcr
     val hasExistingTranscription: Boolean get() = session?.page?.lines?.isNotEmpty() == true
+
+    /** Der gewaehlte Modus ist einsatzbereit. */
+    val ocrReady: Boolean get() = !ocrMode.transfersImage || hasCloudKey
 }
 
 class ScanViewModel(
+    private val container: AppContainer,
     private val sessionRepository: SessionRepository,
     private val pageImageRepository: PageImageRepository,
-    private val ocrEngine: OcrEngine,
+    private val settingsRepository: SettingsRepository,
+    private val apiKeyStore: ApiKeyStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScanUiState())
@@ -53,6 +67,16 @@ class ScanViewModel(
             if (restored != null) {
                 _uiState.value = _uiState.value.copy(session = restored)
                 loadBitmap(restored)
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                _uiState.value = _uiState.value.copy(ocrMode = settings.ocrMode)
+            }
+        }
+        viewModelScope.launch {
+            apiKeyStore.hasKey(ApiKeyStore.CLOUD_VISION).collect { present ->
+                _uiState.value = _uiState.value.copy(hasCloudKey = present)
             }
         }
     }
@@ -131,10 +155,46 @@ class ScanViewModel(
         }
     }
 
-    /** Startet die lokale Texterkennung. [onFinished] laeuft nur bei Erfolg. */
+    /**
+     * Startet die Erkennung im eingestellten Modus.
+     *
+     * Ueberträgt der Modus das Bild (Cloud Vision), wird zuerst ausdruecklich
+     * rueckgefragt — Abschnitt 13 verlangt, dass eine Uebertragung in der
+     * Oberflaeche eindeutig erkennbar ist. [onFinished] laeuft nur bei Erfolg.
+     */
     fun startOcr(onFinished: () -> Unit) {
-        val session = _uiState.value.session ?: return
-        if (ocrJob?.isActive == true) return
+        val state = _uiState.value
+        if (state.session == null || ocrJob?.isActive == true) return
+
+        if (state.ocrMode.transfersImage) {
+            if (!state.hasCloudKey) {
+                _uiState.value = state.copy(
+                    errorMessage = "Für die Cloud-Vision-Erkennung ist kein Schlüssel " +
+                        "hinterlegt. Bitte in den Einstellungen eintragen oder auf die " +
+                        "lokale Erkennung wechseln.",
+                )
+                return
+            }
+            _uiState.value = state.copy(showTransferConfirmation = true, errorMessage = null)
+            return
+        }
+        runOcr(onFinished)
+    }
+
+    /** Der Nutzer hat der Uebertragung an Google zugestimmt. */
+    fun confirmTransferAndRun(onFinished: () -> Unit) {
+        _uiState.value = _uiState.value.copy(showTransferConfirmation = false)
+        runOcr(onFinished)
+    }
+
+    fun dismissTransferConfirmation() {
+        _uiState.value = _uiState.value.copy(showTransferConfirmation = false)
+    }
+
+    private fun runOcr(onFinished: () -> Unit) {
+        val state = _uiState.value
+        val session = state.session ?: return
+        val engine = container.engineFor(state.ocrMode)
 
         ocrJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -147,9 +207,9 @@ class ScanViewModel(
                 width = session.imageWidth,
                 height = session.imageHeight,
             )
-            ocrEngine.recognize(input)
+            engine.recognize(input)
                 .onSuccess { page ->
-                    sessionRepository.updatePage(page, ocrEngine.id)
+                    sessionRepository.updatePage(page, engine.id)
                     _uiState.value = _uiState.value.copy(
                         session = sessionRepository.session.value,
                         runningOcr = false,
@@ -211,9 +271,11 @@ class ScanViewModel(
             initializer {
                 val container = appContainer
                 ScanViewModel(
+                    container = container,
                     sessionRepository = container.sessionRepository,
                     pageImageRepository = container.pageImageRepository,
-                    ocrEngine = container.localOcrEngine,
+                    settingsRepository = container.settingsRepository,
+                    apiKeyStore = container.apiKeyStore,
                 )
             }
         }

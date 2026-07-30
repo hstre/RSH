@@ -10,15 +10,18 @@
       - Die lokale Texterkennung arbeitet mit einem im APK enthaltenen Modell
         und braucht dafuer kein Netz.
 
-      ACHTUNG: Im zusammengefuehrten Manifest erscheinen dennoch
-      android.permission.INTERNET und android.permission.ACCESS_NETWORK_STATE.
-      Sie stammen aus der ML-Kit-Abhaengigkeitskette
+      INTERNET wird ausdruecklich deklariert, weil die optionale
+      Cloud-Vision-Erkennung das Seitenbild an Google uebertraegt. Sie ist
+      **nicht** der Standard: ohne ausdrueckliche Auswahl und ohne
+      hinterlegten API-Key stellt die App keine Verbindung her.
+
+      ACCESS_NETWORK_STATE stammt zusaetzlich aus der ML-Kit-Abhaengigkeitskette
       (com.google.android.datatransport:transport-backend-cct), die die
       Nutzungsmetriken von ML Kit an Google uebertraegt. Ein dokumentierter
       Abschalter dafuer existiert nicht; siehe README, Abschnitt
-      "Datenschutz: was tatsaechlich passiert". Der Programmcode dieser App
-      stellt keine Netzverbindung her.
+      "Datenschutz: was tatsaechlich passiert".
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".KorrekturspiegelApplication"
